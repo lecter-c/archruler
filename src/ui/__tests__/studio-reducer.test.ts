@@ -1,0 +1,160 @@
+import { describe, it, expect } from 'vitest';
+import { SCENARIO_PRESETS } from '../../engine';
+import type { ParcelImportResult } from '../../ingestion/parcel-importer';
+import { initialStudioState, studioReducer, type StudioState } from '../state/studio-reducer';
+import { evaluateSafely } from '../state/evaluate-safely';
+
+const base = (): StudioState => initialStudioState();
+
+function importResult(over: Partial<ParcelImportResult> = {}): ParcelImportResult {
+  return {
+    parcel: {
+      id: '10-2',
+      il: 'İzmir',
+      ilce: 'Karşıyaka',
+      mahalle: 'X',
+      ada: '10',
+      parsel: '2',
+      grossAreaM2: 500,
+      abandonmentAreaM2: 0,
+      coordinateSystem: 'metric_xy',
+      polygonCoordinates: [
+        [0, 0],
+        [10, 0],
+        [10, 20],
+        [5, 25],
+        [0, 20],
+      ],
+      edges: [0, 1, 2, 3, 4].map((i) => ({ edgeIndex: i, role: i === 0 ? ('front_road' as const) : ('side_neighbor' as const) })),
+    },
+    format: 'geojson',
+    areaSource: 'properties',
+    isConcave: false,
+    warnings: [],
+    ...over,
+  };
+}
+
+describe('studioReducer', () => {
+  it('initialStudioState standard-4 preset', () => {
+    const s = base();
+    expect(s.presetId).toBe('standard-4');
+    expect(s.selectedEdge).toBeNull();
+    expect(s.importNotice).toBeNull();
+  });
+
+  it('loadPreset presetId set eder ve girdiyi derin kopyalar', () => {
+    const s = studioReducer(base(), { type: 'loadPreset', id: 'corner' });
+    expect(s.presetId).toBe('corner');
+    const src = SCENARIO_PRESETS.find((p) => p.id === 'corner')!;
+    expect(s.parcel).toEqual(src.input.parcel);
+    expect(s.parcel).not.toBe(src.input.parcel);
+    expect(s.viewResetToken).toBe(base().viewResetToken + 1);
+  });
+
+  it('herhangi set* presetId yi null yapar', () => {
+    const actions = [
+      { type: 'setParcel', patch: { il: 'X' } },
+      { type: 'setZoning', patch: { kaks: 2 } },
+      { type: 'setOverride', key: 'maxExemptionRatio', value: 0.2 },
+      { type: 'setSpecifiedSetback', key: 'front', value: 6 },
+      { type: 'setProgram', patch: { plannedFloors: 3 } },
+      { type: 'setAreaGroup', group: 'pool', key: 'floorHallsM2', value: 5 },
+      { type: 'addUnit' },
+      { type: 'updateUnit', index: 0, patch: { netAreaM2: 90 } },
+      { type: 'removeUnit', index: 0 },
+      { type: 'setEdgeRole', edgeIndex: 1, role: 'adjacent_wall' },
+      { type: 'setEdgeCustomSetback', edgeIndex: 1, value: 4 },
+    ] as const;
+    for (const a of actions) {
+      expect(studioReducer(base(), a).presetId).toBeNull();
+    }
+  });
+
+  it('setOverride/setSpecifiedSetback değer yazar, undefined kaldırır', () => {
+    let s = studioReducer(base(), { type: 'setOverride', key: 'maxExemptionRatio', value: 0.2 });
+    expect(s.zoning.overrides?.maxExemptionRatio).toBe(0.2);
+    s = studioReducer(s, { type: 'setOverride', key: 'maxExemptionRatio', value: undefined });
+    expect(s.zoning.overrides?.maxExemptionRatio).toBeUndefined();
+    s = studioReducer(s, { type: 'setSpecifiedSetback', key: 'side', value: 4 });
+    expect(s.zoning.specifiedSetbacksM?.side).toBe(4);
+  });
+
+  it('setAreaGroup doğru grubu günceller', () => {
+    const s = studioReducer(base(), { type: 'setAreaGroup', group: 'nonPool', key: 'basementParkingM2', value: 77 });
+    expect(s.program.nonPoolExemptAreasM2?.basementParkingM2).toBe(77);
+  });
+
+  it('setEdgeRole doğru kenarı değiştirir', () => {
+    const s = studioReducer(base(), { type: 'setEdgeRole', edgeIndex: 2, role: 'adjacent_wall' });
+    expect(s.parcel.edges[2]?.role).toBe('adjacent_wall');
+    expect(s.parcel.edges[0]?.role).toBe(base().parcel.edges[0]?.role);
+    expect(s.parcel.edges[1]?.role).toBe(base().parcel.edges[1]?.role);
+  });
+
+  it('setEdgeCustomSetback(undefined) alanı kaldırır', () => {
+    let s = studioReducer(base(), { type: 'setEdgeCustomSetback', edgeIndex: 1, value: 4 });
+    expect(s.parcel.edges[1]?.customSetbackM).toBe(4);
+    s = studioReducer(s, { type: 'setEdgeCustomSetback', edgeIndex: 1, value: undefined });
+    expect(s.parcel.edges[1] && 'customSetbackM' in s.parcel.edges[1]).toBe(false);
+  });
+
+  it('addUnit B<n> kodu ile birim ekler', () => {
+    let s = studioReducer(base(), { type: 'removeUnit', index: 0 });
+    s = studioReducer(s, { type: 'updateUnit', index: 0, patch: { unitId: 'B7' } });
+    s = studioReducer(s, { type: 'addUnit' });
+    const added = s.program.units[s.program.units.length - 1]!;
+    expect(added).toMatchObject({ unitId: 'B8', floorNumber: 1, netAreaM2: 100, grossEmsalAreaM2: 120 });
+    expect(added.openCantileverBalconyM2).toBe(0);
+    expect(added.recessedBalconyM2).toBe(0);
+  });
+
+  it('selectEdge seçer', () => {
+    expect(studioReducer(base(), { type: 'selectEdge', edgeIndex: 2 }).selectedEdge).toBe(2);
+  });
+
+  it('importParcel: parsel değişir, terk 0, zoning/program korunur, seçim ve preset sıfırlanır', () => {
+    let s = studioReducer(base(), { type: 'setParcel', patch: { abandonmentAreaM2: 50 } });
+    s = studioReducer(s, { type: 'selectEdge', edgeIndex: 3 });
+    const zoning = s.zoning;
+    const program = s.program;
+    const token = s.viewResetToken;
+    const out = studioReducer(s, {
+      type: 'importParcel',
+      result: importResult({ warnings: ['uyarı bir', 'uyarı iki'] }),
+    });
+    expect(out.parcel.il).toBe('İzmir');
+    expect(out.parcel.polygonCoordinates).toHaveLength(5);
+    expect(out.parcel.abandonmentAreaM2).toBe(0);
+    expect(out.zoning).toEqual(zoning);
+    expect(out.program).toEqual(program);
+    expect(out.selectedEdge).toBeNull();
+    expect(out.presetId).toBeNull();
+    expect(out.viewResetToken).toBe(token + 1);
+    expect(out.importNotice?.kind).toBe('ok');
+    expect(out.importNotice?.text).toContain('İzmir / Karşıyaka · Ada 10 Parsel 2 içe aktarıldı (geojson, alan: tapu)');
+    expect(out.importNotice?.text).toContain(' — uyarı bir · uyarı iki');
+  });
+
+  it('importParcel hesaplanan alan etiketi', () => {
+    const out = studioReducer(base(), { type: 'importParcel', result: importResult({ areaSource: 'computed', format: 'kml' }) });
+    expect(out.importNotice?.text).toContain('(kml, alan: hesaplanan)');
+    expect(out.importNotice?.text).not.toContain(' — ');
+  });
+
+  it('setImportNotice bildirimi yazar ve temizler', () => {
+    let s = studioReducer(base(), { type: 'setImportNotice', notice: { kind: 'error', text: 'x' } });
+    expect(s.importNotice).toEqual({ kind: 'error', text: 'x' });
+    s = studioReducer(s, { type: 'setImportNotice', notice: null });
+    expect(s.importNotice).toBeNull();
+  });
+
+  it('tüm birimler silinince evaluateSafely rapor üretir, emsal 0', () => {
+    let s = base();
+    while (s.program.units.length > 0) s = studioReducer(s, { type: 'removeUnit', index: 0 });
+    const r = evaluateSafely({ parcel: s.parcel, zoning: s.zoning, program: s.program });
+    expect(r.error).toBeNull();
+    expect(r.report).not.toBeNull();
+    expect(r.report!.totalEmsalConsumedM2).toBe(0);
+  });
+});

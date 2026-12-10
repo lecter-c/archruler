@@ -1,0 +1,22 @@
+import type { Dispatch } from 'react';
+import type { StudioAction, StudioState } from '../state/studio-reducer';
+import ParcelSection from './input/ParcelSection';
+import ZoningSection from './input/ZoningSection';
+import OverrideSection from './input/OverrideSection';
+import ProgramSection from './input/ProgramSection';
+
+interface InputPanelProps {
+  state: StudioState;
+  dispatch: Dispatch<StudioAction>;
+}
+
+export default function InputPanel({ state, dispatch }: InputPanelProps) {
+  return (
+    <aside className="min-h-0 overflow-y-auto border-r border-ink bg-paper">
+      <ParcelSection parcel={state.parcel} dispatch={dispatch} />
+      <ZoningSection zoning={state.zoning} dispatch={dispatch} />
+      <OverrideSection zoning={state.zoning} dispatch={dispatch} />
+      <ProgramSection program={state.program} dispatch={dispatch} />
+    </aside>
+  );
+}
