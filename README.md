@@ -20,3 +20,6 @@ Proje hafızası tarayıcı localStorage'ında, `http://localhost:4173` adresine
 
 ## Mevzuat
 Varsayılan değerler kullanıcı tarafından doğrulanmıştır. Yine de sonuçları ada bazlı imar çapıyla teyit edin.
+
+## Lisans
+MIT — bkz. [LICENSE](LICENSE).
