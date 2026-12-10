@@ -1,7 +1,27 @@
-import type { AuditStep, ComplianceReport } from '../../../engine';
-import { edgeRangeParts, formatEdgeRanges } from '../../canvas/canvas-geometry';
+import type { AuditStep, ComplianceReport } from '../engine';
 
-export { formatEdgeRanges };
+/** [0,2,3,4,10] → "#0, #2–#4, #10" */
+export function formatEdgeRanges(indices: readonly number[]): string {
+  return edgeRangeParts(indices).join(', ');
+}
+
+export function edgeRangeParts(indices: readonly number[]): string[] {
+  const sorted = [...new Set(indices)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let i = 0;
+  while (i < sorted.length) {
+    const start = sorted[i] as number;
+    let end = start;
+    while (i + 1 < sorted.length && (sorted[i + 1] as number) === end + 1) {
+      i += 1;
+      end = sorted[i] as number;
+    }
+    if (end - start >= 2) parts.push(`#${start}–#${end}`);
+    else for (let k = start; k <= end; k++) parts.push(`#${k}`);
+    i += 1;
+  }
+  return parts;
+}
 
 export type AuditRow =
   | { kind: 'single'; step: AuditStep }

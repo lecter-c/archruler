@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { evaluateCompliance, toLocalMetric, type ParcelInput } from '../../engine';
 import { programOf, zoningOf } from '../../engine/__tests__/fixtures';
 import { importParcelFile } from '../../ingestion/parcel-importer';
-import { chainEdges, formatEdgeRanges } from '../canvas/canvas-geometry';
-import { CHAIN_MAX_TURN_DEG } from '../canvas/canvas-constants';
-import { groupAuditTrail } from '../panels/compliance/group-audit';
+import { chainEdges } from '../../ui/canvas/canvas-geometry';
+import { CHAIN_MAX_TURN_DEG } from '../../ui/canvas/canvas-constants';
+import { formatEdgeRanges, groupAuditTrail } from '../group-audit';
 
 const text = readFileSync(resolve(__dirname, '../../../samples/gaziantep-6693-1.json'), 'utf-8');
 const { parcel } = importParcelFile('gaziantep-6693-1.json', text);

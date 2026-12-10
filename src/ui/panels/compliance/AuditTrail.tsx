@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { AuditStep, ComplianceReport } from '../../../engine';
 import { fmtAuditResult, fmtM, shortClause, statusLabel } from './format';
-import { groupAuditTrail } from './group-audit';
+import { groupAuditTrail } from '../../../reports/group-audit';
 
 interface Props {
   report: ComplianceReport;

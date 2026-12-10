@@ -3,7 +3,7 @@ import type { EdgeRole } from '../../engine';
 import NumberField from '../components/NumberField';
 import type { StudioAction } from '../state/studio-reducer';
 import { CHAIN_MAX_TURN_DEG } from './canvas-constants';
-import { formatEdgeRanges } from './canvas-geometry';
+import { formatEdgeRanges } from '../../reports/group-audit';
 
 export interface ToolbarEdge {
   edgeIndex: number;

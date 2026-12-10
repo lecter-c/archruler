@@ -4,7 +4,7 @@ import type { StudioState } from '../state/studio-reducer';
 import ParcelCanvas from '../canvas/ParcelCanvas';
 import AuxiliarySummary from '../panels/compliance/AuxiliarySummary';
 import StatusStamp from '../panels/compliance/StatusStamp';
-import { groupAuditTrail } from '../panels/compliance/group-audit';
+import { groupAuditTrail } from '../../reports/group-audit';
 import { fmtAuditResult, fmtM, fmtM2, shortClause, statusLabel, teyitLine } from '../panels/compliance/format';
 
 export interface PrintReportProps {

@@ -17,7 +17,7 @@ import ImarReaderModal from './imar/ImarReaderModal';
 import CompareModal from './compare/CompareModal';
 import { presetNameOf } from './panels/compliance/format';
 
-function download(text: string, mime: string, fileName: string) {
+function download(text: BlobPart, mime: string, fileName: string) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = document.createElement('a');
   a.href = url;
@@ -47,6 +47,7 @@ export default function App() {
   const closeImar = useCallback(() => setImarOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const [excelBusy, setExcelBusy] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const closeCompare = useCallback(() => setCompareOpen(false), []);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -97,6 +98,27 @@ export default function App() {
     }
   }, [shownReport, state.parcel, state.zoning]);
 
+  const downloadExcel = useCallback(async () => {
+    if (!shownReport || excelBusy) return;
+    setExcelBusy(true);
+    try {
+      const { exportExcel, excelFileName } = await import('../reports/excel-exporter');
+      const activeEntry = { id: '__active', label: 'AKTİF TASARIM', input: activeInput };
+      const alternatives = state.alternatives.map((a) => ({
+        id: a.id,
+        label: a.label,
+        input: { parcel: a.parcel, zoning: a.zoning, program: a.program },
+      }));
+      const bytes = await exportExcel({ ...activeInput, report: shownReport, projectName: state.projectName, presetName, alternatives, activeEntry });
+      download(new Uint8Array(bytes), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', excelFileName(state.projectName));
+    } catch (err) {
+      const text = err instanceof Error ? err.message : 'Excel oluşturulamadı';
+      dispatch({ type: 'setImportNotice', notice: { kind: 'error', text } });
+    } finally {
+      setExcelBusy(false);
+    }
+  }, [shownReport, excelBusy, activeInput, state.alternatives, state.projectName, presetName]);
+
   const downloadProject = useCallback(() => {
     const safe = state.projectName.replace(/[^\p{L}\p{N}._-]+/gu, '_') || 'proje';
     download(serializeProject(toProject(state, new Date().toISOString())), 'application/json', `${safe}.archruler.json`);
@@ -110,6 +132,11 @@ export default function App() {
   ];
   const exportItems: MenuEntry[] = [
     { label: 'DXF (AutoCAD)', onSelect: downloadDxf, disabled: shownReport === null },
+    {
+      label: excelBusy ? 'HAZIRLANIYOR…' : 'Excel Ruhsat Metrajı (.xlsx)',
+      onSelect: () => void downloadExcel(),
+      disabled: shownReport === null || excelBusy,
+    },
     { label: 'Proje Dosyası (.archruler.json)', onSelect: downloadProject },
     { label: 'Ön Kontrol Föyü (A4)', onSelect: () => window.print() },
   ];
