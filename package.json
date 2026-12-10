@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start:local": "npm run build && node scripts/launch.mjs",
     "build": "vite build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.app.json"
