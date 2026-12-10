@@ -79,14 +79,14 @@ export default function PrintReport({ state, report }: PrintReportProps) {
       </div>
 
       <Heading>Künye</Heading>
-      <table className="avoid-break">
+      <table className="avoid-break kunye">
         <tbody>
           {Array.from({ length: rows }, (_, i) => (
             <tr key={i}>
               <th style={{ width: '16%' }}>{left[i]?.[0] ?? ''}</th>
-              <td style={{ width: '34%' }}>{left[i]?.[1] ?? ''}</td>
-              <th style={{ width: '16%' }}>{right[i]?.[0] ?? ''}</th>
-              <td style={{ width: '34%' }}>{right[i]?.[1] ?? ''}</td>
+              <td className="val" style={{ width: '34%' }}>{left[i]?.[1] ?? ''}</td>
+              <th className="gap-l" style={{ width: '16%' }}>{right[i]?.[0] ?? ''}</th>
+              <td className="val" style={{ width: '34%' }}>{right[i]?.[1] ?? ''}</td>
             </tr>
           ))}
         </tbody>
@@ -104,7 +104,7 @@ export default function PrintReport({ state, report }: PrintReportProps) {
       {report && (
         <>
           <Heading>Özet Metraj</Heading>
-          <table className="avoid-break">
+          <table className="avoid-break ozet">
             <tbody>
               {summary.map(([k, v]) => (
                 <tr key={k}>

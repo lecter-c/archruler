@@ -71,6 +71,18 @@ body {
     text-transform: uppercase;
     font-weight: 600;
   }
+  .print-sheet table.kunye th, .print-sheet table.ozet th {
+    text-align: left;
+    padding-right: 4mm;
+    white-space: nowrap;
+  }
+  .print-sheet table.kunye th, .print-sheet table.kunye td,
+  .print-sheet table.ozet th, .print-sheet table.ozet td {
+    border: 0;
+    border-bottom: 1px solid #111;
+  }
+  .print-sheet table.kunye td.val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .print-sheet table.kunye th.gap-l { padding-left: 8mm; }
   .print-sheet .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .print-sheet .pafta { height: 95mm; border: 1px solid #111; break-inside: avoid; }
   .print-sheet .avoid-break { break-inside: avoid; page-break-inside: avoid; }

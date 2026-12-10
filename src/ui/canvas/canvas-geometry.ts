@@ -134,6 +134,23 @@ export function concaveVertexIndices(points: readonly Point[]): number[] {
   return res;
 }
 
+/** Konkav köşelerden kırılma açısı (iç açı − 180°) `minDeg` veya üstü olanlar. */
+export function significantConcaveIndices(points: readonly Point[], minDeg: number): number[] {
+  const n = points.length;
+  return concaveVertexIndices(points).filter((i) => {
+    const a = points[(i + n - 1) % n];
+    const b = points[i];
+    const c = points[(i + 1) % n];
+    if (!a || !b || !c) return false;
+    const v1x = b[0] - a[0];
+    const v1y = b[1] - a[1];
+    const v2x = c[0] - b[0];
+    const v2y = c[1] - b[1];
+    const turn = Math.abs(Math.atan2(v1x * v2y - v1y * v2x, v1x * v2x + v1y * v2y));
+    return (turn * 180) / Math.PI >= minDeg;
+  });
+}
+
 export function signedAreaOf(points: readonly Point[]): number {
   let s = 0;
   for (let i = 0; i < points.length; i++) {

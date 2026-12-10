@@ -3,17 +3,17 @@ import { ParcelSchema, toLocalMetric } from '../../engine';
 import type { ComplianceReport, EdgeRole, ParcelInput, Point } from '../../engine';
 import type { StudioAction } from '../state/studio-reducer';
 import EdgeToolbar, { type ToolbarEdge } from './EdgeToolbar';
-import { CHAIN_MAX_TURN_DEG } from './canvas-constants';
+import { CHAIN_MAX_TURN_DEG, CONCAVE_MARK_MIN_DEG } from './canvas-constants';
 import NorthArrow from './NorthArrow';
 import ScaleBar from './ScaleBar';
 import {
   chainEdges,
   computeBBox,
-  concaveVertexIndices,
   edgeLabels,
   fitViewBox,
   niceScaleLength,
   signedAreaOf,
+  significantConcaveIndices,
   toScreen,
   type ViewBox,
 } from './canvas-geometry';
@@ -38,6 +38,12 @@ const ROLE_ABBR: Record<EdgeRole, string> = {
   side_neighbor: 'YAN',
   rear_neighbor: 'ARKA',
   adjacent_wall: 'BİT',
+};
+
+const LABEL_HALO = {
+  paintOrder: 'stroke' as const,
+  stroke: PAPER,
+  strokeLinejoin: 'round' as const,
 };
 
 const pts = (poly: readonly Point[]): string => poly.map((p) => `${p[0]},${p[1]}`).join(' ');
@@ -82,7 +88,7 @@ export default function ParcelCanvas({
       bbox,
       screen,
       labels: edgeLabels(screen, signedAreaOf(local) > 0),
-      concave: concaveVertexIndices(local),
+      concave: significantConcaveIndices(local, CONCAVE_MARK_MIN_DEG),
     };
   }, [parsed]);
 
@@ -220,6 +226,34 @@ export default function ParcelCanvas({
   const chainSeed =
     lastClicked !== null && selectedSet.has(lastClicked) ? lastClicked : (selectedEdges[selectedEdges.length - 1] ?? null);
 
+  let aggregate: { x: number; y: number; angleDeg: number; line1: string; line2: string | null } | null = null;
+  if (selectedEdges.length > 3) {
+    const sorted = [...new Set(selectedEdges)].sort((a, b) => a - b);
+    const midLab = geo.labels[sorted[Math.floor(sorted.length / 2)] as number];
+    if (midLab) {
+      let total = 0;
+      const sbs: number[] = [];
+      for (const i of sorted) {
+        total += geo.labels[i]?.lengthM ?? 0;
+        const sb = setbackOf.get(i);
+        if (sb !== undefined) sbs.push(sb);
+      }
+      const off = u(fsPx * 3.4 + 14);
+      let line2: string | null = null;
+      if (sbs.length > 0) {
+        const first = sbs[0] as number;
+        line2 = sbs.every((v) => Math.abs(v - first) < 1e-6) ? `Ç ${first.toFixed(2)} m` : 'Ç karışık';
+      }
+      aggregate = {
+        x: midLab.mid[0] + midLab.outward[0] * off,
+        y: midLab.mid[1] + midLab.outward[1] * off,
+        angleDeg: midLab.angleDeg,
+        line1: `${sorted.length} KENAR · Σ ${total.toFixed(2)} m`,
+        line2,
+      };
+    }
+  }
+
   const btn =
     'h-7 min-w-7 border border-ink bg-paper px-1.5 font-mono text-[11px] text-ink hover:bg-ink hover:text-paper';
 
@@ -325,7 +359,8 @@ export default function ParcelCanvas({
         {geo.labels.map((lab) => {
           const role = roleOf.get(lab.edgeIndex)?.role ?? 'side_neighbor';
           const lenPx = lab.lengthM * pxPerUnit;
-          if (lenPx < 30 && !selectedSet.has(lab.edgeIndex) && hover !== lab.edgeIndex) return null;
+          const forceSelected = selectedSet.has(lab.edgeIndex) && selectedSet.size <= 3;
+          if (lenPx < 30 && !forceSelected && hover !== lab.edgeIndex) return null;
           const off = u(fsPx * 1.1 + 8 + (role === 'front_road' ? 5 : 0));
           const ax = lab.mid[0] + lab.outward[0] * off;
           const ay = lab.mid[1] + lab.outward[1] * off;
@@ -364,6 +399,42 @@ export default function ParcelCanvas({
             </g>
           );
         })}
+
+        {/* Zincir seçimi toplu etiketi */}
+        {aggregate && (
+          <g
+            transform={`translate(${aggregate.x} ${aggregate.y}) rotate(${aggregate.angleDeg})`}
+            pointerEvents="none"
+          >
+            <text
+              y={-fs * 0.3}
+              textAnchor="middle"
+              className="font-mono"
+              fontSize={fs}
+              fontWeight={700}
+              fill={ROAD}
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+              {...LABEL_HALO}
+              strokeWidth={u(3)}
+            >
+              {aggregate.line1}
+            </text>
+            {aggregate.line2 && (
+              <text
+                y={fs * 0.95}
+                textAnchor="middle"
+                className="font-mono"
+                fontSize={fs * 0.82}
+                fill={ROAD}
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+                {...LABEL_HALO}
+                strokeWidth={u(3)}
+              >
+                {aggregate.line2}
+              </text>
+            )}
+          </g>
+        )}
 
         {/* Görünmez hit çizgileri */}
         {interactive &&

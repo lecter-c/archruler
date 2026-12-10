@@ -6,6 +6,7 @@ import {
   edgeLabels,
   fitViewBox,
   niceScaleLength,
+  significantConcaveIndices,
   toScreen,
 } from '../canvas/canvas-geometry';
 
@@ -137,5 +138,36 @@ describe('concaveVertexIndices', () => {
         [0, 10],
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('significantConcaveIndices', () => {
+  const L: Point[] = [
+    [0, 0],
+    [20, 0],
+    [20, 10],
+    [10, 10],
+    [10, 20],
+    [0, 20],
+  ];
+
+  it('L-parselde keskin iç köşe işaretlenir', () => {
+    expect(significantConcaveIndices(L, 10)).toEqual([3]);
+  });
+
+  it('5° adımlı içbükey yay yaklaşımında işaret yok', () => {
+    const half = (35 * Math.PI) / 180;
+    const r = 20 / Math.sin(half);
+    const cy = 20 + r * Math.cos(half);
+    const poly: Point[] = [
+      [0, 0],
+      [40, 0],
+    ];
+    for (let k = 0; k <= 14; k++) {
+      const t = half - (k * (5 * Math.PI)) / 180;
+      poly.push([20 + r * Math.sin(t), cy - r * Math.cos(t)]);
+    }
+    expect(concaveVertexIndices(poly).length).toBeGreaterThan(5);
+    expect(significantConcaveIndices(poly, 10)).toEqual([]);
   });
 });

@@ -86,8 +86,8 @@ export default function UnitsTable({ units, dispatch, defaultUsage = 'konut' }: 
                   const cls = explicit
                     ? 'bg-ink text-paper'
                     : derived
-                      ? 'bg-paper text-ink-2 opacity-60'
-                      : 'bg-paper text-ink hover:bg-ink hover:text-paper';
+                      ? 'bg-hair text-ink'
+                      : 'bg-paper text-ink-2 hover:bg-ink hover:text-paper';
                   return (
                     <button
                       key={opt.value}
