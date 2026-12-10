@@ -236,4 +236,38 @@ describe('studioReducer', () => {
       expect(isPresetModified(s.zoning, ref)).toBe(true);
     });
   });
+  describe('alternatifler', () => {
+    const freeze = (s: StudioState, id: string) =>
+      studioReducer(s, { type: 'freezeAlternative', label: `A ${id}`, id, createdAt: '2026-01-01T10:00:00.000Z' });
+
+    it('freeze derin kopya alır; 4 dolunca değişmez', () => {
+      let s = freeze(base(), 'a');
+      expect(s.alternatives).toHaveLength(1);
+      expect(s.alternatives[0]?.parcel).toEqual(s.parcel);
+      expect(s.alternatives[0]?.parcel).not.toBe(s.parcel);
+      s = studioReducer(s, { type: 'setZoning', patch: { kaks: 9 } });
+      expect(s.alternatives[0]?.zoning.kaks).not.toBe(9);
+      for (const id of ['b', 'c', 'd', 'e']) s = freeze(s, id);
+      expect(s.alternatives.map((a) => a.id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('remove', () => {
+      const s = studioReducer(freeze(freeze(base(), 'a'), 'b'), { type: 'removeAlternative', id: 'a' });
+      expect(s.alternatives.map((a) => a.id)).toEqual(['b']);
+    });
+
+    it('load: girdileri yükler, liste kalır, seçim ve preset sıfırlanır', () => {
+      let s = freeze(base(), 'a');
+      s = studioReducer(s, { type: 'setZoning', patch: { kaks: 9 } });
+      s = studioReducer(s, { type: 'selectEdges', edgeIndices: [1], mode: 'replace' });
+      const token = s.viewResetToken;
+      s = studioReducer(s, { type: 'loadAlternative', id: 'a' });
+      expect(s.zoning.kaks).not.toBe(9);
+      expect(s.alternatives).toHaveLength(1);
+      expect(s.presetId).toBeNull();
+      expect(s.selectedEdges).toEqual([]);
+      expect(s.viewResetToken).toBe(token + 1);
+      expect(studioReducer(s, { type: 'loadAlternative', id: 'yok' })).toBe(s);
+    });
+  });
 });

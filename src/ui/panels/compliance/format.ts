@@ -1,4 +1,21 @@
-import { TEYIT_UYARISI, type AuditStep, type ComplianceReport } from '../../../engine';
+import {
+  MUNICIPALITY_PRESETS,
+  TEYIT_UYARISI,
+  type AuditStep,
+  type ComplianceReport,
+  type MunicipalityPreset,
+} from '../../../engine';
+
+/** Şablon adı: hazır + özel şablonlardan id ile; bulunamazsa sourceNote. */
+export function presetNameOf(
+  appliedPresetId: string | null,
+  customPresets: readonly MunicipalityPreset[],
+  sourceNote: string | undefined,
+): string | null {
+  if (!appliedPresetId) return null;
+  const hit = [...MUNICIPALITY_PRESETS, ...customPresets].find((p) => p.id === appliedPresetId);
+  return hit?.name ?? sourceNote ?? null;
+}
 
 /** Damga/föy altındaki teyit satırı; şablon adı yoksa yalnız uyarı. */
 export function teyitLine(presetName: string | null | undefined): string {

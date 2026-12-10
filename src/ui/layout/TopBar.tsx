@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode } from 'react';
-import { ChevronDown, FolderOpen } from 'lucide-react';
+import { ChevronDown, Columns3, FolderOpen, Snowflake } from 'lucide-react';
 import { SCENARIO_PRESETS } from '../../engine';
-import type { StudioAction } from '../state/studio-reducer';
+import { MAX_ALTERNATIVES, type StudioAction } from '../state/studio-reducer';
 import type { SaveStatus } from '../state/use-autosave';
 
 export interface MenuEntry {
@@ -21,6 +21,10 @@ interface TopBarProps {
   saveError: string;
   importItems: MenuEntry[];
   exportItems: MenuEntry[];
+  alternativeCount: number;
+  suggestedLabel: string;
+  onFreeze: (label: string) => void;
+  onCompare: () => void;
 }
 
 const BTN =
@@ -84,6 +88,54 @@ function Menu({ label, items }: { label: string; items: MenuEntry[] }) {
               {it.label}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** DONDUR: etiket sorulan küçük inline popover. */
+function FreezeButton({ count, suggested, onFreeze }: { count: number; suggested: string; onFreeze: (l: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const full = count >= MAX_ALTERNATIVES;
+  const confirm = () => {
+    const v = label.trim();
+    if (v === '') return;
+    setOpen(false);
+    onFreeze(v);
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        disabled={full}
+        title={full ? 'En fazla 4 alternatif' : 'Alternatif Olarak Dondur (Snapshot)'}
+        onClick={() => {
+          setLabel(suggested);
+          setOpen((o) => !o);
+        }}
+        className={`${BTN} disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink`}
+      >
+        <Snowflake size={14} strokeWidth={1.5} />
+        <span className="hidden xl:inline">DONDUR</span>
+      </button>
+      {open && !full && (
+        <div className="absolute left-0 top-full z-40 mt-px flex gap-1 border border-ink bg-paper p-2">
+          <input
+            autoFocus
+            aria-label="Alternatif etiketi"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') confirm();
+              else if (e.key === 'Escape') setOpen(false);
+            }}
+            className="h-7 w-[180px] border border-ink bg-white px-1.5 font-mono text-[12px] text-ink outline-none"
+          />
+          <button type="button" onClick={confirm} className={BTN}>
+            DONDUR
+          </button>
         </div>
       )}
     </div>
@@ -158,6 +210,10 @@ export default function TopBar({
   saveError,
   importItems,
   exportItems,
+  alternativeCount,
+  suggestedLabel,
+  onFreeze,
+  onCompare,
 }: TopBarProps) {
   return (
     <header className="flex h-11 shrink-0 items-center gap-3 border-b border-ink bg-paper px-4 xl:gap-4">
@@ -190,8 +246,12 @@ export default function TopBar({
         <ChevronDown size={14} strokeWidth={1.5} className="pointer-events-none absolute right-2 text-ink" />
       </label>
 
-      {/* shortcut: DONDUR / KIYASLA butonları için buraya yer var; G3'te eklenir */}
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        <FreezeButton count={alternativeCount} suggested={suggestedLabel} onFreeze={onFreeze} />
+        <button type="button" onClick={onCompare} title="Alternatifleri kıyasla" className={BTN}>
+          <Columns3 size={14} strokeWidth={1.5} />
+          <span className="hidden xl:inline">KIYASLA</span> ({alternativeCount})
+        </button>
         <Menu label="İÇE AKTAR" items={importItems} />
         <Menu label="DIŞA AKTAR" items={exportItems} />
       </div>

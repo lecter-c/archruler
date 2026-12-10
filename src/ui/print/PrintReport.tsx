@@ -10,6 +10,7 @@ import { fmtAuditResult, fmtM, fmtM2, shortClause, statusLabel, teyitLine } from
 export interface PrintReportProps {
   state: StudioState;
   report: ComplianceReport | null;
+  presetName?: string | null;
 }
 
 const ORDER_LABEL: Record<string, string> = {
@@ -27,7 +28,7 @@ function Heading({ children }: { children: ReactNode }) {
   );
 }
 
-export default function PrintReport({ state, report }: PrintReportProps) {
+export default function PrintReport({ state, report, presetName }: PrintReportProps) {
   const { parcel, zoning } = state;
   const date = new Date().toLocaleDateString('tr-TR');
 
@@ -93,7 +94,7 @@ export default function PrintReport({ state, report }: PrintReportProps) {
       </table>
 
       <p className="mt-1 text-[8.5pt]">
-        {teyitLine(state.appliedPresetId ? zoning.overrides?.sourceNote : null)}
+        {teyitLine(presetName)}
       </p>
 
       <div className="avoid-break mt-4">

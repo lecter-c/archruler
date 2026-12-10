@@ -12,6 +12,8 @@ import type { ImarPatch } from '../../ingestion/imar-extractor';
 import type { ParcelImportResult } from '../../ingestion/parcel-importer';
 import type { Alternative, ArchRulerProject } from '../../persistence/project-schema';
 
+export const MAX_ALTERNATIVES = 4;
+
 export type UnitProgramInput = BuildingProgramInput['units'][number];
 
 export interface StudioState {
@@ -52,7 +54,10 @@ export type StudioAction =
   | { type: 'newProject'; project: ArchRulerProject }
   | { type: 'renameProject'; name: string }
   | { type: 'setNotes'; notes: string }
-  | { type: 'applyMunicipalityPreset'; preset: MunicipalityPreset };
+  | { type: 'applyMunicipalityPreset'; preset: MunicipalityPreset }
+  | { type: 'freezeAlternative'; label: string; id: string; createdAt: string }
+  | { type: 'removeAlternative'; id: string }
+  | { type: 'loadAlternative'; id: string };
 
 function stateFromPreset(id: string, viewResetToken: number): StudioState | null {
   const preset = SCENARIO_PRESETS.find((p) => p.id === id);
@@ -276,38 +281,22 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         presetId: null,
       };
 
-    case 'loadProject':
-    case 'newProject': {
-      const p = action.project;
-      return {
-        ...state,
-        projectId: p.id,
-        projectName: p.name,
-        notes: p.notes ?? '',
-        appliedPresetId: p.appliedPresetId,
-        parcel: p.parcel,
-        zoning: p.zoning,
-        program: p.program,
-        alternatives: p.alternatives ?? [],
-        selectedEdges: [],
-        presetId: null,
-        viewResetToken: state.viewResetToken + 1,
-      };
+    case 'freezeAlternative': {
+      if (state.alternatives.length >= MAX_ALTERNATIVES) return state;
+      const { id, label, createdAt } = action;
+      const alt = structuredClone({ id, label, createdAt, parcel: state.parcel, zoning: state.zoning, program: state.program });
+      return { ...state, alternatives: [...state.alternatives, alt] };
     }
 
-    case 'renameProject':
-      return { ...state, projectName: action.name };
+    case 'removeAlternative':
+      return { ...state, alternatives: state.alternatives.filter((a) => a.id !== action.id) };
 
-    case 'setNotes':
-      return { ...state, notes: action.notes };
-
-    case 'applyMunicipalityPreset':
-      return {
-        ...state,
-        zoning: applyMunicipalityPreset(state.zoning, action.preset),
-        appliedPresetId: action.preset.id,
-        presetId: null,
-      };
+    case 'loadAlternative': {
+      const alt = state.alternatives.find((a) => a.id === action.id);
+      if (!alt) return state;
+      const { parcel, zoning, program } = structuredClone(alt);
+      return { ...state, parcel, zoning, program, selectedEdges: [], presetId: null, viewResetToken: state.viewResetToken + 1 };
+    }
 
     case 'setImportNotice':
       return { ...state, importNotice: action.notice };

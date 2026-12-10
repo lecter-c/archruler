@@ -3,7 +3,7 @@ import type { ComplianceReport } from '../engine';
 import { ParcelImportError, importParcelFile } from '../ingestion/parcel-importer';
 import { dxfFileName, exportDxf } from '../reports/dxf-exporter';
 import { evaluateSafely } from './state/evaluate-safely';
-import { initialStudioState, studioReducer, toProject } from './state/studio-reducer';
+import { initialStudioState, studioReducer, toProject, type StudioState } from './state/studio-reducer';
 import { useAutosave } from './state/use-autosave';
 import { isProjectFileText, parseProjectFile, serializeProject } from '../persistence/project-schema';
 import TopBar, { type MenuEntry } from './layout/TopBar';
@@ -14,6 +14,8 @@ import CompliancePanel from './panels/CompliancePanel';
 import ParcelCanvas from './canvas/ParcelCanvas';
 import PrintReport from './print/PrintReport';
 import ImarReaderModal from './imar/ImarReaderModal';
+import CompareModal from './compare/CompareModal';
+import { presetNameOf } from './panels/compliance/format';
 
 function download(text: string, mime: string, fileName: string) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -26,6 +28,14 @@ function download(text: string, mime: string, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+const USAGE_LABEL: Record<StudioState['zoning']['usage'], string> = {
+  konut: 'Konut',
+  ticaret: 'Ticaret',
+  ticaret_konut: 'Ticaret+Konut',
+  turizm: 'Turizm',
+  sanayi: 'Sanayi',
+};
+
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
 }
@@ -37,6 +47,8 @@ export default function App() {
   const closeImar = useCallback(() => setImarOpen(false), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const closeCompare = useCallback(() => setCompareOpen(false), []);
   const fileRef = useRef<HTMLInputElement>(null);
   const auto = useAutosave(state, dispatch);
   const { importProject } = auto;
@@ -48,6 +60,12 @@ export default function App() {
   const lastGood = useRef<ComplianceReport | null>(null);
   if (report) lastGood.current = report;
   const shownReport = report ?? lastGood.current;
+
+  const presetName = presetNameOf(state.appliedPresetId, auto.customPresets, state.zoning.overrides?.sourceNote);
+  const activeInput = useMemo(
+    () => ({ parcel: state.parcel, zoning: state.zoning, program: state.program }),
+    [state.parcel, state.zoning, state.program],
+  );
 
   const importFile = useCallback(async (file: File) => {
     try {
@@ -147,6 +165,12 @@ export default function App() {
           saveError={auto.errorText}
           importItems={importItems}
           exportItems={exportItems}
+          alternativeCount={state.alternatives.length}
+          suggestedLabel={`${state.program.plannedFloors} Kat ${USAGE_LABEL[state.zoning.usage]}`}
+          onFreeze={(label) =>
+            dispatch({ type: 'freezeAlternative', label, id: crypto.randomUUID(), createdAt: new Date().toISOString() })
+          }
+          onCompare={() => setCompareOpen(true)}
         />
         <input
           ref={fileRef}
@@ -185,7 +209,7 @@ export default function App() {
               report={shownReport}
               error={error}
               stale={error !== null}
-              presetName={state.appliedPresetId ? state.zoning.overrides?.sourceNote : null}
+              presetName={presetName}
             />
           </aside>
         </div>
@@ -207,6 +231,16 @@ export default function App() {
 
       {imarOpen && <ImarReaderModal zoning={state.zoning} dispatch={dispatch} onClose={closeImar} />}
 
+      {compareOpen && (
+        <CompareModal
+          active={activeInput}
+          alternatives={state.alternatives}
+          onLoad={(id) => dispatch({ type: 'loadAlternative', id })}
+          onRemove={(id) => dispatch({ type: 'removeAlternative', id })}
+          onClose={closeCompare}
+        />
+      )}
+
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-paper/90 print:hidden">
           <div className="border border-ink px-10 py-8 font-mono text-[14px] tracking-[0.1em] text-ink">
@@ -216,7 +250,7 @@ export default function App() {
       )}
 
       <div className="hidden print:block">
-        <PrintReport state={state} report={shownReport} />
+        <PrintReport state={state} report={shownReport} presetName={presetName} />
       </div>
     </>
   );
