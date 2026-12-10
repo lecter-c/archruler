@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type Dispatch } from 'react';
-import { ChevronDown, FileSearch, Printer, Upload } from 'lucide-react';
+import { ChevronDown, Download, FileSearch, Printer, Upload } from 'lucide-react';
 import { SCENARIO_PRESETS } from '../../engine';
 import type { StudioAction } from '../state/studio-reducer';
 
@@ -8,12 +8,14 @@ interface TopBarProps {
   dispatch: Dispatch<StudioAction>;
   onFile: (file: File) => void;
   onImar: () => void;
+  onDxf: () => void;
+  canExportDxf: boolean;
 }
 
 const BTN =
   'inline-flex h-7 cursor-pointer items-center gap-1.5 border border-ink px-3 font-sans text-[11px] font-medium uppercase tracking-[0.08em]';
 
-export default function TopBar({ presetId, dispatch, onFile, onImar }: TopBarProps) {
+export default function TopBar({ presetId, dispatch, onFile, onImar, onDxf, canExportDxf }: TopBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -67,6 +69,15 @@ export default function TopBar({ presetId, dispatch, onFile, onImar }: TopBarPro
         >
           <Upload size={14} strokeWidth={1.5} />
           TKGM GeoJSON/KML Yükle
+        </button>
+        <button
+          type="button"
+          onClick={onDxf}
+          disabled={!canExportDxf}
+          className={`${BTN} bg-paper text-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink`}
+        >
+          <Download size={14} strokeWidth={1.5} />
+          DXF İNDİR (AUTOCAD)
         </button>
         <button
           type="button"

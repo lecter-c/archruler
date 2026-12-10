@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ComplianceReport } from '../engine';
 import { ParcelImportError, importParcelFile } from '../ingestion/parcel-importer';
+import { dxfFileName, exportDxf } from '../reports/dxf-exporter';
 import { evaluateSafely } from './state/evaluate-safely';
 import { initialStudioState, studioReducer } from './state/studio-reducer';
 import TopBar from './layout/TopBar';
@@ -41,6 +42,24 @@ export default function App() {
       dispatch({ type: 'setImportNotice', notice: { kind: 'error', text } });
     }
   }, []);
+
+  const downloadDxf = useCallback(() => {
+    if (!shownReport) return;
+    try {
+      const text = exportDxf({ parcel: state.parcel, zoning: state.zoning, report: shownReport });
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/dxf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dxfFileName(state.parcel);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      const text = err instanceof Error ? err.message : 'DXF oluşturulamadı';
+      dispatch({ type: 'setImportNotice', notice: { kind: 'error', text } });
+    }
+  }, [shownReport, state.parcel, state.zoning]);
 
   useEffect(() => {
     let depth = 0;
@@ -87,6 +106,8 @@ export default function App() {
           dispatch={dispatch}
           onFile={(f) => void importFile(f)}
           onImar={() => setImarOpen(true)}
+          onDxf={downloadDxf}
+          canExportDxf={shownReport !== null}
         />
         <ImportNotice
           notice={state.importNotice}
