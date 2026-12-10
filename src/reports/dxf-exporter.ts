@@ -1,4 +1,4 @@
-import { ParcelSchema, toLocalMetric, type ComplianceReport, type ParcelInput, type ZoningRulesInput } from '../engine';
+import { ParcelSchema, round2, toLocalMetric, type ComplianceReport, type ParcelInput, type ZoningRulesInput } from '../engine';
 
 type Pt = [number, number];
 
@@ -22,6 +22,11 @@ const SETBACK_TEXT_OFFSET = 1.3;
 const TITLE_GAP_M = 3;
 const TITLE_TOP_TEXT_HEIGHT = 0.5;
 const TITLE_LINE_STEP = 0.9;
+/** Toplu kenar etiketi sabitleri (çizim sabiti, mevzuat değil). */
+export const DXF_GROUP_MAX_TURN_DEG = 25;
+export const DXF_GROUP_SHORT_EDGE_M = 8;
+const GROUP_TEXT_HEIGHT = 0.6;
+const GROUP_TEXT_OFFSET = 1.0;
 
 const ROLE_LABEL = {
   front_road: 'ÖN',
@@ -48,6 +53,14 @@ export function dxfFileName(parcel: { ada: string; parsel: string }): string {
   const parsel = safe(parcel.parsel);
   if (!ada && !parsel) return 'archruler_parsel.dxf';
   return `archruler_${ada}-${parsel}.dxf`;
+}
+
+/** Dönüş açısını (−90, 90] aralığına getirir (okunur yön). */
+function readableAngle(dx: number, dy: number): number {
+  let a = ((((Math.atan2(dy, dx) * 180) / Math.PI) % 360) + 360) % 360;
+  if (a > 90 && a <= 270) a -= 180;
+  else if (a > 270) a -= 360;
+  return a;
 }
 
 function num(n: number): string {
@@ -155,51 +168,116 @@ export function exportDxf(input: DxfExportInput): string {
   polyline(ents, LAYER_PARCEL, ring);
   for (const part of parts) polyline(ents, LAYER_ENVELOPE, part);
 
-  // Kenar ölçü yazıları
+  // Kenar ölçü yazıları (ardışık aynı kurallı kenarlar toplu etiketlenir)
   const ccw = ring.reduce((s, a, i) => {
     const b = ring[(i + 1) % ring.length] as Pt;
     return s + (a[0] * b[1] - b[0] * a[1]);
   }, 0) > 0;
-  for (let i = 0; i < ring.length; i++) {
+  const n = ring.length;
+  const edgeLen = (i: number): number => {
     const a = ring[i] as Pt;
-    const b = ring[(i + 1) % ring.length] as Pt;
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    if (len <= 0) continue;
-    const ux = dx / len;
-    const uy = dy / len;
-    // dış normal
-    const nx = ccw ? uy : -uy;
-    const ny = ccw ? -ux : ux;
-    const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-    if (angle > 90) angle -= 180;
-    else if (angle <= -90) angle += 180;
-
+    const b = ring[(i + 1) % n] as Pt;
+    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  };
+  const edgeInfo = (i: number): { role: keyof typeof ROLE_LABEL; setback: number } => {
     const sb = report.edgeSetbacksM.find((e) => e.edgeIndex === i);
-    const role = sb?.role ?? parcel.edges.find((e) => e.edgeIndex === i)?.role ?? 'side_neighbor';
-    const setback = sb?.setbackM ?? 0;
+    return {
+      role: sb?.role ?? parcel.edges.find((e) => e.edgeIndex === i)?.role ?? 'side_neighbor',
+      setback: sb?.setbackM ?? 0,
+    };
+  };
+  // i. kenar ile (i+1). kenar aynı gruba girer mi
+  const linked = (i: number): boolean => {
+    const j = (i + 1) % n;
+    const ei = edgeInfo(i);
+    const ej = edgeInfo(j);
+    if (ei.role !== ej.role || round2(ei.setback) !== round2(ej.setback)) return false;
+    const li = edgeLen(i);
+    const lj = edgeLen(j);
+    if (li <= 0 || lj <= 0) return false;
+    if (Math.min(li, lj) < DXF_GROUP_SHORT_EDGE_M) return true;
+    const a = ring[i] as Pt;
+    const b = ring[j] as Pt;
+    const c = ring[(j + 1) % n] as Pt;
+    const d1 = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const d2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    let turn = Math.abs(d2 - d1);
+    if (turn > Math.PI) turn = 2 * Math.PI - turn;
+    return (turn * 180) / Math.PI <= DXF_GROUP_MAX_TURN_DEG;
+  };
+  const links: boolean[] = Array.from({ length: n }, (_, i) => linked(i));
+  const edgeGroups: number[][] = [];
+  if (links.every(Boolean)) {
+    edgeGroups.push(Array.from({ length: n }, (_, i) => i));
+  } else {
+    for (let s0 = 0; s0 < n; s0++) {
+      if (links[(s0 + n - 1) % n]) continue;
+      const chain = [s0];
+      let k = s0;
+      while (links[k] && chain.length < n) {
+        k = (k + 1) % n;
+        chain.push(k);
+      }
+      edgeGroups.push(chain);
+    }
+  }
 
-    const p1: Pt = [mid[0] + nx * LENGTH_TEXT_OFFSET, mid[1] + ny * LENGTH_TEXT_OFFSET];
-    const p2: Pt = [mid[0] + nx * SETBACK_TEXT_OFFSET, mid[1] + ny * SETBACK_TEXT_OFFSET];
-    extent.push(p1, p2);
-    textEntity(ents, {
-      layer: LAYER_EDGE,
-      at: p1,
-      height: LENGTH_TEXT_HEIGHT,
-      value: `${f2(len)} m`,
-      angleDeg: angle,
-      centered: true,
-    });
-    textEntity(ents, {
-      layer: LAYER_EDGE,
-      at: p2,
-      height: SETBACK_TEXT_HEIGHT,
-      value: `Ç ${f2(setback)} m · ${ROLE_LABEL[role]}`,
-      angleDeg: angle,
-      centered: true,
-    });
+  for (const chain of edgeGroups) {
+    const first = chain[0] as number;
+    const { role, setback } = edgeInfo(first);
+    if (chain.length === 1) {
+      const a = ring[first] as Pt;
+      const b = ring[(first + 1) % n] as Pt;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len <= 0) continue;
+      const nx = ccw ? dy / len : -dy / len;
+      const ny = ccw ? -dx / len : dx / len;
+      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const angle = readableAngle(dx, dy);
+      const p1: Pt = [mid[0] + nx * LENGTH_TEXT_OFFSET, mid[1] + ny * LENGTH_TEXT_OFFSET];
+      const p2: Pt = [mid[0] + nx * SETBACK_TEXT_OFFSET, mid[1] + ny * SETBACK_TEXT_OFFSET];
+      extent.push(p1, p2);
+      textEntity(ents, { layer: LAYER_EDGE, at: p1, height: LENGTH_TEXT_HEIGHT, value: `${f2(len)} m`, angleDeg: angle, centered: true });
+      textEntity(ents, {
+        layer: LAYER_EDGE,
+        at: p2,
+        height: SETBACK_TEXT_HEIGHT,
+        value: `Ç ${f2(setback)} m | ${ROLE_LABEL[role]}`,
+        angleDeg: angle,
+        centered: true,
+      });
+      continue;
+    }
+    const total = chain.reduce((s, e) => s + edgeLen(e), 0);
+    let remain = total / 2;
+    for (let c = 0; c < chain.length; c++) {
+      const e = chain[c] as number;
+      const len = edgeLen(e);
+      if (remain > len && c < chain.length - 1) {
+        remain -= len;
+        continue;
+      }
+      const a = ring[e] as Pt;
+      const b = ring[(e + 1) % n] as Pt;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const t = len > 0 ? Math.min(remain, len) / len : 0;
+      const nx = len > 0 ? (ccw ? dy / len : -dy / len) : 0;
+      const ny = len > 0 ? (ccw ? -dx / len : dx / len) : 0;
+      const at: Pt = [a[0] + dx * t + nx * GROUP_TEXT_OFFSET, a[1] + dy * t + ny * GROUP_TEXT_OFFSET];
+      extent.push(at);
+      textEntity(ents, {
+        layer: LAYER_EDGE,
+        at,
+        height: GROUP_TEXT_HEIGHT,
+        value: `${chain.length} KENAR | L=${f2(total)}m | C=${f2(setback)}m`,
+        angleDeg: readableAngle(dx, dy),
+        centered: true,
+      });
+      break;
+    }
   }
 
   // Künye
@@ -210,9 +288,9 @@ export function exportDxf(input: DxfExportInput): string {
     `İl/İlçe/Mahalle: ${parcel.il} / ${parcel.ilce} / ${parcel.mahalle}`,
     `Ada ${parcel.ada} Parsel ${parcel.parsel}`,
     `Net Parsel: ${f2(report.netParcelAreaM2)} m²`,
-    `TAKS: ${taksText} · KAKS: ${f2(zoning.kaks)}`,
+    `TAKS: ${taksText} | KAKS: ${f2(zoning.kaks)}`,
     `Etkin Taban: ${f2(report.effectiveMaxFootprintM2)} m²`,
-    `Maks. Emsal: ${f2(report.maxEmsalAreaM2)} m² · Kullanılan: ${f2(report.totalEmsalConsumedM2)} m²`,
+    `Maks. Emsal: ${f2(report.maxEmsalAreaM2)} m² | Kullanılan: ${f2(report.totalEmsalConsumedM2)} m²`,
     `Zarf: ${f2(report.buildableEnvelopeAreaM2)} m² (${parts.length} parça)`,
     `Otopark: ${report.parking.requiredCars} araç / ${f2(report.parking.requiredAreaM2)} m² (sağlanan ${f2(report.parking.providedAreaM2)} m²)`,
     `Sığınak: ${
@@ -299,8 +377,8 @@ export function exportDxf(input: DxfExportInput): string {
   w.add(41, 1);
   w.add(50, 0);
   w.int(71, 0);
-  w.add(42, 0.2);
-  w.add(3, 'txt');
+  w.add(42, 2.5);
+  w.add(3, 'arial.ttf');
   w.add(4, '');
   w.add(0, 'ENDTAB');
   w.add(0, 'ENDSEC');

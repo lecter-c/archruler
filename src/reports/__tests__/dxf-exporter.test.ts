@@ -190,3 +190,115 @@ describe('exportDxf Gaziantep WGS84', () => {
     writeFileSync(resolve(__dirname, '../../../samples/gaziantep-6693-1.dxf'), dxf, 'utf-8');
   });
 });
+
+function textValues(dxf: string, layer: string): string[] {
+  return entities(dxf)
+    .filter((e) => e.type === 'TEXT' && e.layer === layer)
+    .map((e) => e.groups.find((g) => g.code === 1)!.value);
+}
+
+function angles(dxf: string): number[] {
+  return groups(dxf)
+    .filter((g) => g.code === 50)
+    .map((g) => Number(g.value));
+}
+
+function gaziantep() {
+  const text = readFileSync(resolve(__dirname, '../../../samples/gaziantep-6693-1.json'), 'utf-8');
+  const { parcel } = importParcelFile('gaziantep-6693-1.json', text);
+  const zoning = zoningOf({ buildingOrder: 'ayrik', taks: 0.4, kaks: 1.6, maxFloors: 5 });
+  const report = evaluateCompliance({ parcel, zoning, program: programOf({ plannedFloors: 5, plannedFootprintM2: 0 }) });
+  return { parcel, zoning, report, dxf: exportDxf({ parcel, zoning, report }) };
+}
+
+function polygonCase(roleOf: (i: number) => 'side_neighbor' | 'rear_neighbor', clockwise = false) {
+  const n = 16;
+  const R = 40;
+  let pts: [number, number][] = Array.from({ length: n }, (_, k): [number, number] => [
+    R * Math.cos((2 * Math.PI * k) / n),
+    R * Math.sin((2 * Math.PI * k) / n),
+  ]);
+  if (clockwise) pts = pts.reverse();
+  const parcel = {
+    id: 'p',
+    il: 'Ankara',
+    ilce: 'Cankaya',
+    mahalle: 'T',
+    ada: '1',
+    parsel: '1',
+    grossAreaM2: 0.5 * n * R * R * Math.sin((2 * Math.PI) / n),
+    abandonmentAreaM2: 0,
+    coordinateSystem: 'metric_xy' as const,
+    polygonCoordinates: pts,
+    edges: pts.map((_, i) => ({ edgeIndex: i, role: roleOf(i) })),
+  };
+  const zoning = zoningOf({ taks: 0.4, kaks: 1.6, maxFloors: 4 });
+  const report = evaluateCompliance({ parcel, zoning, program: programOf({ plannedFloors: 4, plannedFootprintM2: 0 }) });
+  return { parcel, zoning, report, dxf: exportDxf({ parcel, zoning, report }) };
+}
+
+describe('DXF font ve karakterler', () => {
+  const dxfs = [standard().dxf, gaziantep().dxf];
+  it('ayraç saf ASCII, · ve \\U+00B7 yok, tüm karakterler ASCII, tek ? yok', () => {
+    for (const dxf of dxfs) {
+      expect(dxf).not.toContain('·');
+      expect(dxf).not.toContain('\\U+00B7');
+      for (let i = 0; i < dxf.length; i++) expect(dxf.charCodeAt(i)).toBeLessThan(128);
+      expect(dxf.split('\r\n').some((l) => /(^|\s)\?(\s|$)/.test(l))).toBe(false);
+    }
+    expect(textValues(standard().dxf, 'AR_KUNYE')).toContain('TAKS: 0.40 | KAKS: 1.60');
+  });
+  it('STANDARD stili arial.ttf', () => {
+    const gs = groups(standard().dxf);
+    const i = gs.findIndex((g) => g.code === 0 && g.value === 'STYLE');
+    const rec = gs.slice(i, i + 20);
+    expect(rec.find((g) => g.code === 3)!.value).toBe('arial.ttf');
+    expect(rec.find((g) => g.code === 4)!.value).toBe('');
+    expect(rec.find((g) => g.code === 42)!.value).toBe('2.5000');
+  });
+});
+
+describe('toplu kenar etiketi', () => {
+  it('dikdörtgen: 4 kenar x 2 TEXT', () => {
+    const t = textValues(standard().dxf, 'AR_KENAR_OLCU');
+    expect(t).toHaveLength(8);
+    expect(t.some((v) => v.includes(' | '))).toBe(true);
+  });
+  it('Gaziantep: < 30 TEXT ve KENAR | L= metni', () => {
+    const t = textValues(gaziantep().dxf, 'AR_KENAR_OLCU');
+    expect(t.length).toBeLessThan(30);
+    expect(t.some((v) => /^\d+ KENAR \| L=\d+\.\d\dm \| C=\d+\.\d\dm$/.test(v))).toBe(true);
+    console.log('TOPLU:\n' + t.filter((v) => v.includes('KENAR | L=')).join('\n'));
+  });
+  it('sarma: indeks 0 üzerinden geçen kavisli grup tek grup, L = kenar toplamı', () => {
+    const { dxf } = polygonCase((i) => (i >= 12 || i <= 3 ? 'side_neighbor' : 'rear_neighbor'));
+    const t = textValues(dxf, 'AR_KENAR_OLCU');
+    expect(t).toHaveLength(2);
+    const edge = 2 * 40 * Math.sin(Math.PI / 16);
+    for (const v of t) {
+      const m = /^(\d+) KENAR \| L=(\d+\.\d\d)m \| C=(\d+\.\d\d)m$/.exec(v)!;
+      expect(m).not.toBeNull();
+      expect(Number(m[1])).toBe(8);
+      expect(m[2]).toBe((8 * edge).toFixed(2));
+    }
+  });
+});
+
+describe('okunur açı', () => {
+  it('tüm 50 değerleri (-90, 90]', () => {
+    const all = [
+      standard().dxf,
+      gaziantep().dxf,
+      polygonCase((i) => (i % 2 ? 'side_neighbor' : 'rear_neighbor'), true).dxf,
+      polygonCase((i) => (i >= 12 || i <= 3 ? 'side_neighbor' : 'rear_neighbor'), true).dxf,
+    ];
+    for (const dxf of all) {
+      const a = angles(dxf);
+      expect(a.length).toBeGreaterThan(0);
+      for (const v of a) {
+        expect(v).toBeGreaterThan(-90);
+        expect(v).toBeLessThanOrEqual(90);
+      }
+    }
+  });
+});
