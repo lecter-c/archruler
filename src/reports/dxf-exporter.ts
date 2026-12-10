@@ -23,8 +23,7 @@ const TITLE_GAP_M = 3;
 const TITLE_TOP_TEXT_HEIGHT = 0.5;
 const TITLE_LINE_STEP = 0.9;
 /** Toplu kenar etiketi sabitleri (çizim sabiti, mevzuat değil). */
-export const DXF_GROUP_MAX_TURN_DEG = 25;
-export const DXF_GROUP_SHORT_EDGE_M = 8;
+export const DXF_GROUP_SHORT_EDGE_M = 10;
 const GROUP_TEXT_HEIGHT = 0.6;
 const GROUP_TEXT_OFFSET = 1.0;
 
@@ -195,15 +194,7 @@ export function exportDxf(input: DxfExportInput): string {
     const li = edgeLen(i);
     const lj = edgeLen(j);
     if (li <= 0 || lj <= 0) return false;
-    if (Math.min(li, lj) < DXF_GROUP_SHORT_EDGE_M) return true;
-    const a = ring[i] as Pt;
-    const b = ring[j] as Pt;
-    const c = ring[(j + 1) % n] as Pt;
-    const d1 = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const d2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
-    let turn = Math.abs(d2 - d1);
-    if (turn > Math.PI) turn = 2 * Math.PI - turn;
-    return (turn * 180) / Math.PI <= DXF_GROUP_MAX_TURN_DEG;
+    return li < DXF_GROUP_SHORT_EDGE_M && lj < DXF_GROUP_SHORT_EDGE_M;
   };
   const links: boolean[] = Array.from({ length: n }, (_, i) => linked(i));
   const edgeGroups: number[][] = [];

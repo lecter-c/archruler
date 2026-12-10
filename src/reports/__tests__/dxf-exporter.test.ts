@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SCENARIO_PRESETS, evaluateCompliance, type ComplianceReport } from '../../engine';
+import { SCENARIO_PRESETS, evaluateCompliance, toLocalMetric, type ComplianceReport } from '../../engine';
 import { programOf, zoningOf } from '../../engine/__tests__/fixtures';
 import { importParcelFile } from '../../ingestion/parcel-importer';
 import { dxfFileName, encodeDxfText, exportDxf } from '../dxf-exporter';
@@ -211,14 +211,14 @@ function gaziantep() {
   return { parcel, zoning, report, dxf: exportDxf({ parcel, zoning, report }) };
 }
 
-function polygonCase(roleOf: (i: number) => 'side_neighbor' | 'rear_neighbor', clockwise = false) {
-  const n = 16;
-  const R = 40;
-  let pts: [number, number][] = Array.from({ length: n }, (_, k): [number, number] => [
-    R * Math.cos((2 * Math.PI * k) / n),
-    R * Math.sin((2 * Math.PI * k) / n),
-  ]);
-  if (clockwise) pts = pts.reverse();
+type Role = 'side_neighbor' | 'rear_neighbor' | 'front_road';
+
+function customCase(pts: [number, number][], roleOf: (i: number) => Role) {
+  let area = 0;
+  pts.forEach((q, i) => {
+    const r = pts[(i + 1) % pts.length]!;
+    area += q[0] * r[1] - r[0] * q[1];
+  });
   const parcel = {
     id: 'p',
     il: 'Ankara',
@@ -226,7 +226,7 @@ function polygonCase(roleOf: (i: number) => 'side_neighbor' | 'rear_neighbor', c
     mahalle: 'T',
     ada: '1',
     parsel: '1',
-    grossAreaM2: 0.5 * n * R * R * Math.sin((2 * Math.PI) / n),
+    grossAreaM2: Math.abs(area) / 2,
     abandonmentAreaM2: 0,
     coordinateSystem: 'metric_xy' as const,
     polygonCoordinates: pts,
@@ -235,6 +235,17 @@ function polygonCase(roleOf: (i: number) => 'side_neighbor' | 'rear_neighbor', c
   const zoning = zoningOf({ taks: 0.4, kaks: 1.6, maxFloors: 4 });
   const report = evaluateCompliance({ parcel, zoning, program: programOf({ plannedFloors: 4, plannedFootprintM2: 0 }) });
   return { parcel, zoning, report, dxf: exportDxf({ parcel, zoning, report }) };
+}
+
+/** n-gen düzgün çokgen (R yarıçaplı). */
+function polygonCase(roleOf: (i: number) => Role, clockwise = false, R = 15) {
+  const n = 16;
+  let pts: [number, number][] = Array.from({ length: n }, (_, k): [number, number] => [
+    R * Math.cos((2 * Math.PI * k) / n),
+    R * Math.sin((2 * Math.PI * k) / n),
+  ]);
+  if (clockwise) pts = pts.reverse();
+  return customCase(pts, roleOf);
 }
 
 describe('DXF font ve karakterler', () => {
@@ -258,29 +269,75 @@ describe('DXF font ve karakterler', () => {
   });
 });
 
-describe('toplu kenar etiketi', () => {
-  it('dikdörtgen: 4 kenar x 2 TEXT', () => {
+describe('toplu kenar etiketi (kısa kenar kuralı)', () => {
+  const SHORT = 10;
+  const GROUPED = /^(\d+) KENAR \| L=(\d+\.\d\d)m \| C=(\d+\.\d\d)m$/;
+  const lens = (pts: readonly (readonly [number, number])[]) =>
+    pts.map((q, i) => {
+      const r = pts[(i + 1) % pts.length]!;
+      return Math.hypot(r[0] - q[0], r[1] - q[1]);
+    });
+
+  it('dikdörtgen: 4 kenar x 2 TEXT, toplu metin yok', () => {
     const t = textValues(standard().dxf, 'AR_KENAR_OLCU');
     expect(t).toHaveLength(8);
+    expect(t.some((v) => GROUPED.test(v))).toBe(false);
     expect(t.some((v) => v.includes(' | '))).toBe(true);
   });
-  it('Gaziantep: < 30 TEXT ve KENAR | L= metni', () => {
-    const t = textValues(gaziantep().dxf, 'AR_KENAR_OLCU');
-    expect(t.length).toBeLessThan(30);
-    expect(t.some((v) => /^\d+ KENAR \| L=\d+\.\d\dm \| C=\d+\.\d\dm$/.test(v))).toBe(true);
-    console.log('TOPLU:\n' + t.filter((v) => v.includes('KENAR | L=')).join('\n'));
+
+  it('Gaziantep: uzun kenarların kendi metni var, toplu L yalnızca kısa kenar toplamı', () => {
+    const { parcel, dxf } = gaziantep();
+    const L = lens(toLocalMetric(parcel.polygonCoordinates, parcel.coordinateSystem));
+    const t = textValues(dxf, 'AR_KENAR_OLCU');
+    console.log('GAZIANTEP KENAR METINLERI:\n' + t.join('\n'));
+    const longCount = L.filter((l) => l >= SHORT).length;
+    expect(longCount).toBeGreaterThan(0);
+    for (const l of L) if (l >= SHORT) expect(t).toContain(l.toFixed(2) + ' m');
+    const n = L.length;
+    for (const v of t) {
+      const m = GROUPED.exec(v);
+      if (!m) continue;
+      const count = Number(m[1]);
+      expect(count).toBeGreaterThanOrEqual(2);
+      let found = false;
+      for (let s0 = 0; s0 < n && !found; s0++) {
+        let sum = 0;
+        let ok = true;
+        for (let k = 0; k < count; k++) {
+          const l = L[(s0 + k) % n]!;
+          if (l >= SHORT) ok = false;
+          sum += l;
+        }
+        if (ok && sum.toFixed(2) === m[2]) found = true;
+      }
+      expect(found).toBe(true);
+    }
   });
-  it('sarma: indeks 0 üzerinden geçen kavisli grup tek grup, L = kenar toplamı', () => {
+
+  it('sarma: indeks 0 üzerinden geçen kısa kenar yayı tek grup, L = toplam', () => {
     const { dxf } = polygonCase((i) => (i >= 12 || i <= 3 ? 'side_neighbor' : 'rear_neighbor'));
     const t = textValues(dxf, 'AR_KENAR_OLCU');
     expect(t).toHaveLength(2);
-    const edge = 2 * 40 * Math.sin(Math.PI / 16);
+    const edge = 2 * 15 * Math.sin(Math.PI / 16);
     for (const v of t) {
-      const m = /^(\d+) KENAR \| L=(\d+\.\d\d)m \| C=(\d+\.\d\d)m$/.exec(v)!;
+      const m = GROUPED.exec(v)!;
       expect(m).not.toBeNull();
       expect(Number(m[1])).toBe(8);
       expect(m[2]).toBe((8 * edge).toFixed(2));
     }
+  });
+
+  it('uzun kenarla ayrılmış iki kısa yay iki ayrı grup, uzun kenarlar kendi 2 TEXT', () => {
+    const pts: [number, number][] = [
+      [0, 0], [50, 0], [54, 4], [54, 9], [50, 13], [0, 13], [-4, 9], [-4, 4],
+    ];
+    const { dxf } = customCase(pts, () => 'side_neighbor');
+    const t = textValues(dxf, 'AR_KENAR_OLCU');
+    const grouped = t.filter((v) => GROUPED.test(v));
+    expect(grouped).toHaveLength(2);
+    for (const v of grouped) expect(Number(GROUPED.exec(v)![1])).toBe(3);
+    expect(t).toHaveLength(2 + 2 * 2);
+    expect(t.filter((v) => v === '50.00 m')).toHaveLength(2);
   });
 });
 
@@ -290,6 +347,7 @@ describe('okunur açı', () => {
       standard().dxf,
       gaziantep().dxf,
       polygonCase((i) => (i % 2 ? 'side_neighbor' : 'rear_neighbor'), true).dxf,
+      polygonCase((i) => (i % 2 ? 'side_neighbor' : 'rear_neighbor'), false, 40).dxf,
       polygonCase((i) => (i >= 12 || i <= 3 ? 'side_neighbor' : 'rear_neighbor'), true).dxf,
     ];
     for (const dxf of all) {
