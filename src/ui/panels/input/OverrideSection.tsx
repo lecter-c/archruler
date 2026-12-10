@@ -21,7 +21,9 @@ type NumericKey =
   | 'defaultSideSetbackM'
   | 'defaultRearSetbackM'
   | 'socialFacilityMaxRatio'
-  | 'socialFacilityMaxAreaM2';
+  | 'socialFacilityMaxAreaM2'
+  | 'minParkingPerResidentialUnit'
+  | 'minResidentialUnitGrossM2';
 
 interface Def {
   key: NumericKey;
@@ -42,6 +44,8 @@ const DEFS: Def[] = [
   { key: 'defaultRearSetbackM', label: 'Varsayılan arka çekme', unit: 'm', min: 0, slider: { max: 15, step: 0.5 } },
   { key: 'socialFacilityMaxRatio', label: 'Sosyal tesis oranı', unit: 'oran', min: 0, slider: { max: 0.3, step: 0.01 } },
   { key: 'socialFacilityMaxAreaM2', label: 'Sosyal tesis azami alan', unit: 'm²', min: 0 },
+  { key: 'minParkingPerResidentialUnit', label: 'Min. otopark / konut', unit: 'araç', min: 0 },
+  { key: 'minResidentialUnitGrossM2', label: 'Min. daire brütü', unit: 'm²', min: 1 },
 ];
 
 interface Props {
@@ -192,7 +196,7 @@ export default function OverrideSection(props: Props) {
               {changed && (
                 <button
                   type="button"
-                  title={`Varsayılana dön (${String(def).replace('.', ',')})`}
+                  title={`Varsayılana dön (${def === null ? 'boş' : String(def).replace('.', ',')})`}
                   aria-label={`${d.label}: varsayılana dön`}
                   onClick={() => dispatch({ type: 'setOverride', key: d.key, value: undefined })}
                   className="h-5 w-5 cursor-pointer border border-ink bg-paper p-0 font-mono text-[12px] leading-none text-ink hover:bg-ink hover:text-paper"
@@ -218,7 +222,7 @@ export default function OverrideSection(props: Props) {
                 min={d.min}
                 max={d.slider.max}
                 step={d.slider.step}
-                value={Math.min(Math.max(current, d.min), d.slider.max)}
+                value={Math.min(Math.max(current ?? d.min, d.min), d.slider.max)}
                 onChange={(e) => dispatch({ type: 'setOverride', key: d.key, value: Number(e.target.value) })}
                 className="block h-3 w-full cursor-pointer accent-ink"
               />

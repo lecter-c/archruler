@@ -40,17 +40,6 @@ export const MUNICIPALITY_PRESETS: MunicipalityPreset[] = z.array(MunicipalityPr
     disclaimer: `${TEYIT_UYARISI} Mahalle/plan bölgesi bazında farklılık gösterebilir.`,
     overrides: { minParkingPerResidentialUnit: 1, minResidentialUnitGrossM2: 80, allowRoofDuplex: true },
   },
-  {
-    id: 'kati-emsal-harici-20',
-    name: 'Sıkı Plan Notu Örneği (Emsal harici %20, ön bahçe 7 m)',
-    il: '—',
-    ilce: '—',
-    sourceTitle: 'Örnek plan notu profili',
-    sourceDate: '—',
-    verificationStatus: 'regional_reference',
-    disclaimer: TEYIT_UYARISI,
-    overrides: { maxExemptionRatio: 0.2, defaultFrontSetbackM: 7 },
-  },
 ]);
 
 /** Önceki override'lar sıfırlanır; yalnız şablon değerleri uygulanır. */

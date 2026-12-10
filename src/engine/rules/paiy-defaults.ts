@@ -4,7 +4,7 @@
 export const PAIY_DEFAULTS = {
   maxExemptionRatio: 0.3,
   maxExemptionRatioCap: 0.3,
-  balconyNetExemptionRatio: 0.15,
+  balconyNetExemptionRatio: 0.2,
   balconyNetExemptionRatioCap: 0.3,
   socialFacilityMaxRatio: 0.05,
   socialFacilityMaxAreaM2: 1000,
@@ -19,7 +19,9 @@ export const PAIY_DEFAULTS = {
   parkingBandUpperLimitsM2: [80, 120, 180],
   /** Dilim başına araç katsayısı (dilim sayısı = üst sınır sayısı + 1). */
   parkingCarsPerUnitByBand: [1 / 3, 1 / 2, 1, 2],
-  parkingCommercialM2PerCar: 40,
+  parkingCommercialM2PerCar: 50,
+  /** Ticari bağımsız bölüm başına asgari araç (Ek-1). */
+  parkingMinCarsPerCommercialUnit: 1,
   parkingAreaPerCarM2: 20,
   shelterResidentialUnitThreshold: 10,
   shelterNonResidentialEmsalThresholdM2: 1500,

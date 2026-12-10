@@ -136,7 +136,7 @@ describe('evaluateCompliance - zorunlu senaryolar', () => {
     expect(r.isCompliant).toBe(false);
   });
 
-  it('6. balkon aşımı: 22 m² açık balkon, 100 m² net → 15 havuzda, 7 emsale', () => {
+  it('6. balkon aşımı: 22 m² açık balkon, 100 m² net → 20 havuzda, 2 emsale', () => {
     const r = evaluateCompliance({
       parcel: rectParcel({ w: 20, d: 30 }),
       zoning: zoningOf({ taks: 0.4, kaks: 1.6, maxFloors: 4 }),
@@ -146,14 +146,14 @@ describe('evaluateCompliance - zorunlu senaryolar', () => {
         units: [{ unitId: 'U1', floorNumber: 1, netAreaM2: 100, grossEmsalAreaM2: 300, openCantileverBalconyM2: 22 }],
       }),
     });
-    expect(r.poolTotalM2).toBe(15);
-    expect(r.usedExemption30M2).toBe(15);
-    expect(r.balconyOverflowToEmsalM2).toBe(7);
-    expect(r.totalEmsalConsumedM2).toBe(307);
-    expect(r.remainingEmsalM2).toBe(653);
+    expect(r.poolTotalM2).toBe(20);
+    expect(r.usedExemption30M2).toBe(20);
+    expect(r.balconyOverflowToEmsalM2).toBe(2);
+    expect(r.totalEmsalConsumedM2).toBe(302);
+    expect(r.remainingEmsalM2).toBe(658);
     const w = audit(r, 'exemption30.balcony.unit-U1');
     expect(w?.status).toBe('warning');
-    expect(w?.result).toBe(7);
+    expect(w?.result).toBe(2);
     expect(r.isCompliant).toBe(true);
   });
 

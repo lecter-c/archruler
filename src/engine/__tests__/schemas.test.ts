@@ -72,7 +72,7 @@ describe('ZoningRulesSchema', () => {
     const z = ZoningRulesSchema.parse(zoningOf());
     expect(z.overrides).toMatchObject({
       maxExemptionRatio: 0.3,
-      balconyNetExemptionRatio: 0.15,
+      balconyNetExemptionRatio: 0.2,
       socialFacilityMaxRatio: 0.05,
       socialFacilityMaxAreaM2: 1000,
       extraSetbackPerFloorAbove4M: 0.5,

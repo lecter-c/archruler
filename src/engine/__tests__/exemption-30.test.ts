@@ -67,11 +67,11 @@ describe('computeExemption30', () => {
         units: [unit({ openCantileverBalconyM2: 22, recessedBalconyM2: 4 })],
       }),
     });
-    expect(r.balconyInPoolM2).toBeCloseTo(15, 9);
-    expect(r.balconyOverflowToEmsalM2).toBeCloseTo(7, 9);
+    expect(r.balconyInPoolM2).toBeCloseTo(20, 9);
+    expect(r.balconyOverflowToEmsalM2).toBeCloseTo(2, 9);
     expect(r.recessedBalconyToEmsalM2).toBe(4);
-    expect(r.totalEmsalConsumedM2).toBeCloseTo(211, 9);
-    expect(r.remainingEmsalM2).toBeCloseTo(789, 9);
+    expect(r.totalEmsalConsumedM2).toBeCloseTo(206, 9);
+    expect(r.remainingEmsalM2).toBeCloseTo(794, 9);
   });
 
   it('havuz aşımı emsale eklenir, remaining negatif olabilir', () => {

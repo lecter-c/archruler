@@ -40,6 +40,7 @@ const THIN: Partial<ExcelJS.Borders> = {
 };
 const TONE_COLOR: Record<Tone, string | null> = { better: 'FF1B5E20', worse: 'FFC62828', same: null, none: null };
 const USAGE_LABEL = { konut: 'Konut', ticaret: 'Ticaret', ticaret_konut: 'Ticaret+Konut', turizm: 'Turizm', sanayi: 'Sanayi' } as const;
+const ORDER_LABEL = { ayrik: 'Ayrık', bitisik: 'Bitişik', blok: 'Blok', ikiz: 'İkiz' } as const;
 const STATUS = { pass: 'PASS', warning: 'WARN', fail: 'FAIL' } as const;
 const STATUS_FILL = { pass: null, warning: 'FFFFF4E0', fail: 'FFFDE8E8' } as const;
 
@@ -88,6 +89,7 @@ function summarySheet(wb: ExcelJS.Workbook, input: ExcelExportInput): void {
   warn.font = { italic: true };
   warn.fill = fill('FFFFF4E0');
   warn.alignment = { wrapText: true, vertical: 'middle' };
+  ws.getRow(1).height = 36;
 
   const section = (title: string): void => headerRow(ws.addRow([title, 'Değer', 'Birim']));
   /** Satır ekler; `name` verilirse hücreye tanımlı ad bağlar. */
@@ -109,7 +111,7 @@ function summarySheet(wb: ExcelJS.Workbook, input: ExcelExportInput): void {
   put('Şablon adı', input.presetName ?? '—');
 
   section('İMAR');
-  put('Nizam', zoning.buildingOrder);
+  put('Nizam', ORDER_LABEL[zoning.buildingOrder]);
   put('TAKS', zoning.taks ?? 'tanımsız', '', RATIO, zoning.taks === null ? undefined : 'TAKS');
   put('KAKS', zoning.kaks, '', RATIO, 'KAKS');
   put('Maks. kat', zoning.maxFloors, 'adet', INT);

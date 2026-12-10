@@ -52,6 +52,8 @@ describe('exportExcel', () => {
     const { wb, report } = await build(input('standard-4'));
     const ws = wb.getWorksheet(SHEETS[0] as string)!;
     expect(ws.getCell('A1').value).toBe(TEYIT_UYARISI);
+    expect(ws.getCell('A1').alignment?.wrapText).toBe(true);
+    expect(rowOf(ws, 'Nizam').getCell(2).value).toBe('Ayrık');
     const cases: [string, string, number][] = [
       ['Maks. TAKS alanı (m²)', 'NetParsel*TAKS', report.maxTaksAreaM2 as number],
       ['Maks. emsal (m²)', 'NetParsel*KAKS', report.maxEmsalAreaM2],

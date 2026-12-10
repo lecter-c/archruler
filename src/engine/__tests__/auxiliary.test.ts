@@ -48,17 +48,17 @@ describe('otopark talep', () => {
     expect(r.parking.requiredAreaM2).toBeCloseTo(60, 9);
   });
 
-  it('ticaret 130 m² → 3.25 → 4 araç; karma örnek', () => {
-    expect(aux([unit('T', { grossEmsalAreaM2: 130, usage: 'ticaret' })]).parking.requiredCars).toBe(4);
+  it('ticaret 130 m² → 2.6 → 3 araç; karma örnek', () => {
+    expect(aux([unit('T', { grossEmsalAreaM2: 130, usage: 'ticaret' })]).parking.requiredCars).toBe(3);
     const mixed = aux([
       ...many(4, { grossEmsalAreaM2: 70 }),
       unit('K2', { grossEmsalAreaM2: 100 }),
       unit('K3', { grossEmsalAreaM2: 100 }),
       unit('T', { grossEmsalAreaM2: 120, usage: 'ticaret' }),
     ]);
-    expect(mixed.parking.requiredCarsExact).toBeCloseTo(4 / 3 + 1 + 3, 9);
-    expect(mixed.parking.requiredCars).toBe(6);
-    expect(find(mixed, 'parking.demand')?.formula).toContain('→ 6');
+    expect(mixed.parking.requiredCarsExact).toBeCloseTo(4 / 3 + 1 + 2.4, 9);
+    expect(mixed.parking.requiredCars).toBe(5);
+    expect(find(mixed, 'parking.demand')?.formula).toContain('→ 5');
   });
 
   it('eksik → warning, isCompliant etkilenmez; yeterli → pass', () => {
@@ -149,7 +149,7 @@ describe('sığınak', () => {
 
   it('imar kullanımı ticaret ise usage tanımsız bölüm ticaret sayılır', () => {
     const r = aux([unit('A', { grossEmsalAreaM2: 130 })], { zoning: { usage: 'ticaret' } });
-    expect(r.parking.requiredCars).toBe(4);
+    expect(r.parking.requiredCars).toBe(3);
   });
 });
 

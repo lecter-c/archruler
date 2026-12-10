@@ -72,7 +72,8 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
   const bandCounts: number[] = coefs.map(() => 0);
   let resCars = 0;
   let resUnits = 0;
-  let commercialGross = 0;
+  let commercialCars = 0;
+  const commercialTerms: string[] = [];
   for (const u of program.units) {
     if (usageOf(u) === 'konut') {
       let band = 0;
@@ -81,12 +82,15 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
       resCars += coefs[band] ?? 0;
       resUnits += 1;
     } else {
-      commercialGross += u.grossEmsalAreaM2;
+      const byArea = ov.parkingCommercialM2PerCar > 0 ? u.grossEmsalAreaM2 / ov.parkingCommercialM2PerCar : 0;
+      commercialCars += Math.max(ov.parkingMinCarsPerCommercialUnit, byArea);
+      commercialTerms.push(
+        `max(${ov.parkingMinCarsPerCommercialUnit}, ${trNum(u.grossEmsalAreaM2)}/${ov.parkingCommercialM2PerCar})`,
+      );
     }
   }
   const minPark = ov.minParkingPerResidentialUnit;
   const resFloor = minPark === null ? 0 : resUnits * minPark;
-  const commercialCars = ov.parkingCommercialM2PerCar > 0 ? commercialGross / ov.parkingCommercialM2PerCar : 0;
   const carsExact = (minPark === null ? resCars : Math.max(resCars, resFloor)) + commercialCars;
   const cars = ceilEps(carsExact);
   const parkReqArea = cars * ov.parkingAreaPerCarM2;
@@ -100,18 +104,19 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
   const bandSum = bandTerms.length > 0 ? bandTerms.join(' + ') : '0';
   if (minPark !== null) terms.push(`max(${bandSum}, ${resUnits}×${minPark})`);
   else terms.push(...bandTerms);
-  if (commercialGross > 0) terms.push(`${trNum(commercialGross)}/${ov.parkingCommercialM2PerCar}`);
+  terms.push(...commercialTerms);
   const parkingOverridden =
     arrDiffers(limits, D.parkingBandUpperLimitsM2) ||
     arrDiffers(coefs, D.parkingCarsPerUnitByBand) ||
     differs(ov.parkingCommercialM2PerCar, D.parkingCommercialM2PerCar) ||
+    differs(ov.parkingMinCarsPerCommercialUnit, D.parkingMinCarsPerCommercialUnit) ||
     minPark !== null;
   const areaOverridden = differs(ov.parkingAreaPerCarM2, D.parkingAreaPerCarM2);
 
   const audit: AuditStep[] = [
     {
       ruleId: 'parking.demand',
-      clause: 'Otopark Yön. m.8 / Ek-1',
+      clause: 'Otopark Yön. m.8 / Ek-1 (Dükkân, Mağaza, Büro)',
       description: 'Bağımsız bölümlerin kesirli otopark talebi toplanır, sonda bir kez yukarı yuvarlanır',
       formula: `${terms.length > 0 ? terms.join(' + ') : '0'} = ${trNum(carsExact)} → ${cars}`,
       result: cars,

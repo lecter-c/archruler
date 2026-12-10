@@ -28,6 +28,7 @@ export const RegulationOverridesSchema = z.object({
     .length(4)
     .default([...D.parkingCarsPerUnitByBand]),
   parkingCommercialM2PerCar: z.number().min(0).default(D.parkingCommercialM2PerCar),
+  parkingMinCarsPerCommercialUnit: z.number().min(0).default(D.parkingMinCarsPerCommercialUnit),
   parkingAreaPerCarM2: z.number().min(0).default(D.parkingAreaPerCarM2),
   shelterResidentialUnitThreshold: z.number().min(0).default(D.shelterResidentialUnitThreshold),
   shelterNonResidentialEmsalThresholdM2: z.number().min(0).default(D.shelterNonResidentialEmsalThresholdM2),

@@ -49,7 +49,27 @@ describe('minParkingPerResidentialUnit', () => {
   });
   it('ticaret talebi ayrı eklenir', () => {
     const r = aux([...four70, unit('T', 80, 'ticaret')], { minParkingPerResidentialUnit: 1 });
-    expect(r.parking.requiredCarsExact).toBeCloseTo(4 + 2, 9);
+    expect(r.parking.requiredCarsExact).toBeCloseTo(4 + 1.6, 9); // 80/50 = 1.6 > 1
+  });
+});
+
+describe('parkingMinCarsPerCommercialUnit', () => {
+  it('alt sınır bağlar: 30 m² ticaret → max(1, 0.6) = 1', () => {
+    const r = aux([unit('T', 30, 'ticaret')]);
+    expect(r.parking.requiredCarsExact).toBeCloseTo(1, 9);
+    expect(parkDemand(r).formula).toContain('max(1, 30/50)');
+  });
+  it('alt sınır bağlamaz: 130 m² ticaret → max(1, 2.6) = 2.6 → 3', () => {
+    const r = aux([unit('T', 130, 'ticaret')]);
+    expect(r.parking.requiredCarsExact).toBeCloseTo(2.6, 9);
+    expect(r.parking.requiredCars).toBe(3);
+    expect(parkDemand(r).formula).toContain('max(1, 130/50)');
+    expect(parkDemand(r).overrideApplied).toBe(false);
+  });
+  it('override: min 2 → 30 m² ticaret 2 araç, overrideApplied true', () => {
+    const r = aux([unit('T', 30, 'ticaret')], { parkingMinCarsPerCommercialUnit: 2 });
+    expect(r.parking.requiredCars).toBe(2);
+    expect(parkDemand(r).overrideApplied).toBe(true);
   });
 });
 
@@ -85,8 +105,8 @@ describe('minResidentialUnitGrossM2', () => {
 });
 
 describe('belediye şablonları', () => {
-  it('3 preset Zod-geçerli ve uyarı içerir', () => {
-    expect(MUNICIPALITY_PRESETS).toHaveLength(3);
+  it('2 preset Zod-geçerli ve uyarı içerir', () => {
+    expect(MUNICIPALITY_PRESETS).toHaveLength(2);
     for (const p of MUNICIPALITY_PRESETS) {
       expect(() => MunicipalityPresetSchema.parse(p)).not.toThrow();
       expect(p.disclaimer).toContain(TEYIT_UYARISI);
@@ -104,7 +124,17 @@ describe('belediye şablonları', () => {
     expect(rep.auditTrail.filter((s) => s.ruleId.startsWith('plan-note.min-unit-gross.') && s.status === 'fail')).toHaveLength(4);
   });
   it('preset değişince önceki override kalmaz', () => {
-    const kati = applyMunicipalityPreset(zoningOf(), byId('kati-emsal-harici-20'));
+    const kati = applyMunicipalityPreset(zoningOf(), {
+      id: 'tmp',
+      name: 'Geçici',
+      il: '—',
+      ilce: '—',
+      sourceTitle: '—',
+      sourceDate: '—',
+      verificationStatus: 'user_custom',
+      disclaimer: TEYIT_UYARISI,
+      overrides: { maxExemptionRatio: 0.2, defaultFrontSetbackM: 7 },
+    });
     expect(ZoningRulesSchema.parse(kati).overrides.maxExemptionRatio).toBe(0.2);
     const back = ZoningRulesSchema.parse(applyMunicipalityPreset(kati, byId('paiy-default')));
     expect(back.overrides.maxExemptionRatio).toBe(PAIY_DEFAULTS.maxExemptionRatio);
