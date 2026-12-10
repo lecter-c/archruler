@@ -3,14 +3,28 @@ import type { ComplianceReport } from '../engine';
 import { ParcelImportError, importParcelFile } from '../ingestion/parcel-importer';
 import { dxfFileName, exportDxf } from '../reports/dxf-exporter';
 import { evaluateSafely } from './state/evaluate-safely';
-import { initialStudioState, studioReducer } from './state/studio-reducer';
-import TopBar from './layout/TopBar';
+import { initialStudioState, studioReducer, toProject } from './state/studio-reducer';
+import { useAutosave } from './state/use-autosave';
+import { isProjectFileText, parseProjectFile, serializeProject } from '../persistence/project-schema';
+import TopBar, { type MenuEntry } from './layout/TopBar';
+import ProjectsDrawer from './projects/ProjectsDrawer';
 import ImportNotice from './layout/ImportNotice';
 import InputPanel from './panels/InputPanel';
 import CompliancePanel from './panels/CompliancePanel';
 import ParcelCanvas from './canvas/ParcelCanvas';
 import PrintReport from './print/PrintReport';
 import ImarReaderModal from './imar/ImarReaderModal';
+
+function download(text: string, mime: string, fileName: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
@@ -21,6 +35,11 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [imarOpen, setImarOpen] = useState(false);
   const closeImar = useCallback(() => setImarOpen(false), []);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const auto = useAutosave(state, dispatch);
+  const { importProject } = auto;
 
   const { report, error } = useMemo(
     () => evaluateSafely({ parcel: state.parcel, zoning: state.zoning, program: state.program }),
@@ -33,6 +52,12 @@ export default function App() {
   const importFile = useCallback(async (file: File) => {
     try {
       const text = await file.text();
+      if (isProjectFileText(text)) {
+        const project = parseProjectFile(text);
+        importProject(project);
+        dispatch({ type: 'setImportNotice', notice: { kind: 'ok', text: `Proje içe aktarıldı: ${project.name}` } });
+        return;
+      }
       dispatch({ type: 'importParcel', result: importParcelFile(file.name, text) });
     } catch (err) {
       const text =
@@ -41,25 +66,35 @@ export default function App() {
           : 'Dosya içe aktarılamadı';
       dispatch({ type: 'setImportNotice', notice: { kind: 'error', text } });
     }
-  }, []);
+  }, [importProject]);
 
   const downloadDxf = useCallback(() => {
     if (!shownReport) return;
     try {
       const text = exportDxf({ parcel: state.parcel, zoning: state.zoning, report: shownReport });
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/dxf' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = dxfFileName(state.parcel);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      download(text, 'application/dxf', dxfFileName(state.parcel));
     } catch (err) {
       const text = err instanceof Error ? err.message : 'DXF oluşturulamadı';
       dispatch({ type: 'setImportNotice', notice: { kind: 'error', text } });
     }
   }, [shownReport, state.parcel, state.zoning]);
+
+  const downloadProject = useCallback(() => {
+    const safe = state.projectName.replace(/[^\p{L}\p{N}._-]+/gu, '_') || 'proje';
+    download(serializeProject(toProject(state, new Date().toISOString())), 'application/json', `${safe}.archruler.json`);
+  }, [state]);
+
+  const openPicker = () => fileRef.current?.click();
+  const importItems: MenuEntry[] = [
+    { label: 'TKGM GeoJSON/KML', onSelect: openPicker },
+    { label: 'İmar Belgesi Oku', onSelect: () => setImarOpen(true) },
+    { label: 'Proje Dosyası (.archruler.json)', onSelect: openPicker },
+  ];
+  const exportItems: MenuEntry[] = [
+    { label: 'DXF (AutoCAD)', onSelect: downloadDxf, disabled: shownReport === null },
+    { label: 'Proje Dosyası (.archruler.json)', onSelect: downloadProject },
+    { label: 'Ön Kontrol Föyü (A4)', onSelect: () => window.print() },
+  ];
 
   useEffect(() => {
     let depth = 0;
@@ -104,17 +139,37 @@ export default function App() {
         <TopBar
           presetId={state.presetId}
           dispatch={dispatch}
-          onFile={(f) => void importFile(f)}
-          onImar={() => setImarOpen(true)}
-          onDxf={downloadDxf}
-          canExportDxf={shownReport !== null}
+          projectName={state.projectName}
+          onRename={(name) => dispatch({ type: 'renameProject', name })}
+          onProjects={() => setDrawerOpen(true)}
+          saveStatus={auto.status}
+          savedAt={auto.savedAt}
+          saveError={auto.errorText}
+          importItems={importItems}
+          exportItems={exportItems}
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".geojson,.json,.kml"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void importFile(f);
+          }}
         />
         <ImportNotice
           notice={state.importNotice}
           onClose={() => dispatch({ type: 'setImportNotice', notice: null })}
         />
         <div className="grid min-h-0 grid-cols-[340px_1fr_380px] overflow-hidden">
-          <InputPanel state={state} dispatch={dispatch} />
+          <InputPanel
+            state={state}
+            dispatch={dispatch}
+            customPresets={auto.customPresets}
+            onSaveCustomPreset={auto.saveCustomPreset}
+          />
           <main className="relative min-h-0 min-w-0 overflow-hidden">
             <ParcelCanvas
               parcel={state.parcel}
@@ -126,10 +181,29 @@ export default function App() {
             />
           </main>
           <aside className="min-h-0 overflow-y-auto border-l border-ink">
-            <CompliancePanel report={shownReport} error={error} stale={error !== null} />
+            <CompliancePanel
+              report={shownReport}
+              error={error}
+              stale={error !== null}
+              presetName={state.appliedPresetId ? state.zoning.overrides?.sourceNote : null}
+            />
           </aside>
         </div>
       </div>
+
+      <ProjectsDrawer
+        open={drawerOpen}
+        onClose={closeDrawer}
+        projects={auto.projects}
+        activeId={state.projectId}
+        notes={state.notes}
+        onNotes={(notes) => dispatch({ type: 'setNotes', notes })}
+        onOpen={auto.openProject}
+        onNew={auto.newProject}
+        onSaveAs={auto.saveAs}
+        onDuplicate={auto.duplicate}
+        onRemove={auto.remove}
+      />
 
       {imarOpen && <ImarReaderModal zoning={state.zoning} dispatch={dispatch} onClose={closeImar} />}
 

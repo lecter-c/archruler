@@ -3,15 +3,16 @@ import StatusStamp from './compliance/StatusStamp';
 import MetricBar from './compliance/MetricBar';
 import AuditTrail from './compliance/AuditTrail';
 import AuxiliarySummary from './compliance/AuxiliarySummary';
-import { fmtM2, fmtM2Pair, footprintLimiter } from './compliance/format';
+import { fmtM2, fmtM2Pair, footprintLimiter, teyitLine } from './compliance/format';
 
 export interface CompliancePanelProps {
   report: ComplianceReport | null;
   error: string | null;
   stale: boolean;
+  presetName?: string | null;
 }
 
-export default function CompliancePanel({ report, error, stale }: CompliancePanelProps) {
+export default function CompliancePanel({ report, error, stale, presetName }: CompliancePanelProps) {
   const fade = stale ? 'opacity-45' : '';
   return (
     <div className="min-h-full overflow-y-auto border-l border-ink bg-paper">
@@ -39,6 +40,7 @@ export default function CompliancePanel({ report, error, stale }: CompliancePane
 
       <div className="border-b border-hair p-4">
         <StatusStamp report={report} />
+        <p className="mb-0 mt-2 text-[11px] leading-snug text-ink-2">{teyitLine(presetName)}</p>
       </div>
 
       {report && (

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { SCENARIO_PRESETS } from '../../engine';
+import { MUNICIPALITY_PRESETS, SCENARIO_PRESETS } from '../../engine';
 import type { ParcelImportResult } from '../../ingestion/parcel-importer';
-import { initialStudioState, studioReducer, type StudioState } from '../state/studio-reducer';
+import { initialStudioState, isPresetModified, studioReducer, toProject, type StudioState } from '../state/studio-reducer';
 import { evaluateSafely } from '../state/evaluate-safely';
 
 const base = (): StudioState => initialStudioState();
@@ -201,5 +201,39 @@ describe('studioReducer', () => {
     expect(r.error).toBeNull();
     expect(r.report).not.toBeNull();
     expect(r.report!.totalEmsalConsumedM2).toBe(0);
+  });
+
+  describe('proje hafızası', () => {
+    const ref = MUNICIPALITY_PRESETS.find((p) => p.id === 'gaziantep-sahinbey-ref')!;
+
+    it('toProject → loadProject turu', () => {
+      let s = studioReducer(base(), { type: 'newProject', project: toProject({ ...base(), projectId: 'p1', projectName: 'A' }, 't') });
+      s = studioReducer(s, { type: 'setNotes', notes: 'not' });
+      const loaded = studioReducer(base(), { type: 'loadProject', project: toProject(s, 't2') });
+      expect(loaded.projectId).toBe('p1');
+      expect(loaded.projectName).toBe('A');
+      expect(loaded.notes).toBe('not');
+      expect(loaded.parcel).toEqual(s.parcel);
+      expect(loaded.selectedEdges).toEqual([]);
+      expect(loaded.viewResetToken).toBe(base().viewResetToken + 1);
+      expect(toProject(s, 't2').updatedAt).toBe('t2');
+    });
+
+    it('renameProject / setNotes', () => {
+      const s = studioReducer(studioReducer(base(), { type: 'renameProject', name: 'Yeni' }), { type: 'setNotes', notes: 'x' });
+      expect(s.projectName).toBe('Yeni');
+      expect(s.notes).toBe('x');
+    });
+
+    it('applyMunicipalityPreset zoning ve appliedPresetId; elle değişiklik "değiştirildi"', () => {
+      let s = studioReducer(base(), { type: 'applyMunicipalityPreset', preset: ref });
+      expect(s.appliedPresetId).toBe(ref.id);
+      expect(s.presetId).toBeNull();
+      expect(s.zoning.overrides?.minResidentialUnitGrossM2).toBe(80);
+      expect(isPresetModified(s.zoning, ref)).toBe(false);
+      s = studioReducer(s, { type: 'setOverride', key: 'maxExemptionRatio', value: 0.1 });
+      expect(s.appliedPresetId).toBe(ref.id);
+      expect(isPresetModified(s.zoning, ref)).toBe(true);
+    });
   });
 });

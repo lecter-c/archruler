@@ -1,5 +1,7 @@
 import {
   SCENARIO_PRESETS,
+  applyMunicipalityPreset,
+  type MunicipalityPreset,
   type BuildingProgramInput,
   type EdgeRole,
   type ParcelInput,
@@ -8,6 +10,7 @@ import {
 } from '../../engine';
 import type { ImarPatch } from '../../ingestion/imar-extractor';
 import type { ParcelImportResult } from '../../ingestion/parcel-importer';
+import type { Alternative, ArchRulerProject } from '../../persistence/project-schema';
 
 export type UnitProgramInput = BuildingProgramInput['units'][number];
 
@@ -19,6 +22,11 @@ export interface StudioState {
   presetId: string | null;
   importNotice: { kind: 'ok' | 'error'; text: string } | null;
   viewResetToken: number;
+  projectId: string;
+  projectName: string;
+  notes: string;
+  appliedPresetId: string | null;
+  alternatives: Alternative[];
 }
 
 export type StudioAction =
@@ -39,7 +47,12 @@ export type StudioAction =
   | { type: 'selectEdges'; edgeIndices: number[]; mode: 'replace' | 'toggle' | 'add' }
   | { type: 'importParcel'; result: ParcelImportResult }
   | { type: 'setImportNotice'; notice: StudioState['importNotice'] }
-  | { type: 'applyImarPatch'; patch: ImarPatch; note: string };
+  | { type: 'applyImarPatch'; patch: ImarPatch; note: string }
+  | { type: 'loadProject'; project: ArchRulerProject }
+  | { type: 'newProject'; project: ArchRulerProject }
+  | { type: 'renameProject'; name: string }
+  | { type: 'setNotes'; notes: string }
+  | { type: 'applyMunicipalityPreset'; preset: MunicipalityPreset };
 
 function stateFromPreset(id: string, viewResetToken: number): StudioState | null {
   const preset = SCENARIO_PRESETS.find((p) => p.id === id);
@@ -53,6 +66,11 @@ function stateFromPreset(id: string, viewResetToken: number): StudioState | null
     presetId: preset.id,
     importNotice: null,
     viewResetToken,
+    projectId: '',
+    projectName: 'Adsız Proje',
+    notes: '',
+    appliedPresetId: null,
+    alternatives: [],
   };
 }
 
@@ -78,8 +96,12 @@ function custom(state: StudioState, patch: Partial<StudioState>): StudioState {
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   switch (action.type) {
-    case 'loadPreset':
-      return stateFromPreset(action.id, state.viewResetToken + 1) ?? state;
+    case 'loadPreset': {
+      const fresh = stateFromPreset(action.id, state.viewResetToken + 1);
+      if (!fresh) return state;
+      const { projectId, projectName, notes, alternatives } = state;
+      return { ...fresh, projectId, projectName, notes, alternatives };
+    }
 
     case 'setParcel':
       return custom(state, { parcel: { ...state.parcel, ...action.patch } });
@@ -221,7 +243,96 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       };
     }
 
+    case 'loadProject':
+    case 'newProject': {
+      const p = action.project;
+      return {
+        ...state,
+        projectId: p.id,
+        projectName: p.name,
+        notes: p.notes ?? '',
+        appliedPresetId: p.appliedPresetId,
+        parcel: p.parcel,
+        zoning: p.zoning,
+        program: p.program,
+        alternatives: p.alternatives ?? [],
+        selectedEdges: [],
+        presetId: null,
+        viewResetToken: state.viewResetToken + 1,
+      };
+    }
+
+    case 'renameProject':
+      return { ...state, projectName: action.name };
+
+    case 'setNotes':
+      return { ...state, notes: action.notes };
+
+    case 'applyMunicipalityPreset':
+      return {
+        ...state,
+        zoning: applyMunicipalityPreset(state.zoning, action.preset),
+        appliedPresetId: action.preset.id,
+        presetId: null,
+      };
+
+    case 'loadProject':
+    case 'newProject': {
+      const p = action.project;
+      return {
+        ...state,
+        projectId: p.id,
+        projectName: p.name,
+        notes: p.notes ?? '',
+        appliedPresetId: p.appliedPresetId,
+        parcel: p.parcel,
+        zoning: p.zoning,
+        program: p.program,
+        alternatives: p.alternatives ?? [],
+        selectedEdges: [],
+        presetId: null,
+        viewResetToken: state.viewResetToken + 1,
+      };
+    }
+
+    case 'renameProject':
+      return { ...state, projectName: action.name };
+
+    case 'setNotes':
+      return { ...state, notes: action.notes };
+
+    case 'applyMunicipalityPreset':
+      return {
+        ...state,
+        zoning: applyMunicipalityPreset(state.zoning, action.preset),
+        appliedPresetId: action.preset.id,
+        presetId: null,
+      };
+
     case 'setImportNotice':
       return { ...state, importNotice: action.notice };
   }
+}
+
+export function toProject(state: StudioState, updatedAt: string): ArchRulerProject {
+  return {
+    format: 'archruler-project',
+    schemaVersion: 1,
+    id: state.projectId,
+    name: state.projectName,
+    updatedAt,
+    notes: state.notes,
+    appliedPresetId: state.appliedPresetId,
+    parcel: state.parcel,
+    zoning: state.zoning,
+    program: state.program,
+    alternatives: state.alternatives,
+  };
+}
+
+/** Uygulanmış şablondan sonra overrides elle değişti mi (undefined = yok sayılır). */
+export function isPresetModified(zoning: ZoningRulesInput, preset: MunicipalityPreset): boolean {
+  const cur: Record<string, unknown> = { ...(zoning.overrides ?? {}) };
+  const ref: Record<string, unknown> = { ...(applyMunicipalityPreset(zoning, preset).overrides ?? {}) };
+  return [...new Set([...Object.keys(cur), ...Object.keys(ref)])].some((k) => cur[k] !== ref[k]);
 }

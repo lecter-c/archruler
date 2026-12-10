@@ -1,6 +1,14 @@
-import type { Dispatch } from 'react';
-import { PAIY_DEFAULTS, type ZoningRulesInput } from '../../../engine';
-import type { StudioAction } from '../../state/studio-reducer';
+import { useState, type Dispatch } from 'react';
+import {
+  MUNICIPALITY_PRESETS,
+  MunicipalityPresetSchema,
+  PAIY_DEFAULTS,
+  TEYIT_UYARISI,
+  type MunicipalityPreset,
+  type ParcelInput,
+  type ZoningRulesInput,
+} from '../../../engine';
+import { isPresetModified, type StudioAction } from '../../state/studio-reducer';
 import Section from '../../components/Section';
 import Row from '../../components/Row';
 import NumberField from '../../components/NumberField';
@@ -38,10 +46,119 @@ const DEFS: Def[] = [
 
 interface Props {
   zoning: ZoningRulesInput;
+  parcel: ParcelInput;
+  appliedPresetId: string | null;
+  customPresets: MunicipalityPreset[];
+  onSaveCustomPreset: (preset: MunicipalityPreset) => void;
   dispatch: Dispatch<StudioAction>;
 }
 
-export default function OverrideSection({ zoning, dispatch }: Props) {
+const MINI_BTN =
+  'h-6 cursor-pointer border border-ink bg-paper px-2 font-sans text-[10px] font-medium uppercase tracking-[0.08em] text-ink hover:bg-ink hover:text-paper';
+
+function MunicipalityPicker({ zoning, parcel, appliedPresetId, customPresets, onSaveCustomPreset, dispatch }: Props) {
+  const [naming, setNaming] = useState<string | null>(null);
+  const all = [...MUNICIPALITY_PRESETS, ...customPresets];
+  const applied = all.find((p) => p.id === appliedPresetId) ?? null;
+  const modified = applied !== null && isPresetModified(zoning, applied);
+
+  const saveCustom = (name: string) => {
+    const r = MunicipalityPresetSchema.safeParse({
+      id: `custom-${crypto.randomUUID()}`,
+      name,
+      il: parcel.il,
+      ilce: parcel.ilce,
+      sourceTitle: 'Kullanıcı tanımlı şablon',
+      sourceDate: new Date().toISOString().slice(0, 10),
+      verificationStatus: 'user_custom',
+      disclaimer: TEYIT_UYARISI,
+      overrides: zoning.overrides ?? {},
+    });
+    if (!r.success) return;
+    onSaveCustomPreset(r.data);
+    dispatch({ type: 'applyMunicipalityPreset', preset: r.data });
+    setNaming(null);
+  };
+
+  const opt = (p: MunicipalityPreset) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  );
+
+  return (
+    <div className="mb-2 border-b border-hair pb-2">
+      <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink">
+        Belediye Şablonu
+        <select
+          value={appliedPresetId ?? ''}
+          onChange={(e) => {
+            const p = all.find((x) => x.id === e.target.value);
+            if (p) dispatch({ type: 'applyMunicipalityPreset', preset: p });
+          }}
+          className="mt-1 block h-7 w-full cursor-pointer border border-ink bg-white px-1.5 font-sans text-[12px] normal-case tracking-normal text-ink outline-none focus:border-b-2"
+        >
+          <option value="" disabled>
+            — Şablon seçin —
+          </option>
+          <optgroup label="Hazır Şablonlar">{MUNICIPALITY_PRESETS.map(opt)}</optgroup>
+          {customPresets.length > 0 && <optgroup label="Özel Şablonlar">{customPresets.map(opt)}</optgroup>}
+        </select>
+      </label>
+
+      {applied && (
+        <div className="mt-1.5 text-[11px] leading-snug text-ink-2">
+          <div className="mb-1 flex items-center gap-1.5">
+            <span className="border border-ink px-1.5 py-px font-mono text-[9px] uppercase tracking-[0.1em] text-ink">
+              {applied.verificationStatus === 'user_custom' ? 'ÖZEL' : 'BÖLGESEL REFERANS'}
+            </span>
+            {modified && (
+              <span className="bg-ink px-1.5 py-px font-mono text-[9px] uppercase tracking-[0.1em] text-paper">DEĞİŞTİRİLDİ</span>
+            )}
+          </div>
+          <div>{applied.sourceTitle}</div>
+          <div className="font-mono text-[10px] tabular-nums">
+            {applied.il} / {applied.ilce} · {applied.sourceDate}
+          </div>
+          {applied.sourceUrl && (
+            <a href={applied.sourceUrl} target="_blank" rel="noreferrer noopener" className="break-all text-ink underline">
+              {applied.sourceUrl}
+            </a>
+          )}
+        </div>
+      )}
+
+      <p className="my-1.5 text-[11px] leading-snug text-ink-2">{TEYIT_UYARISI}</p>
+
+      {naming === null ? (
+        <button type="button" className={MINI_BTN} onClick={() => setNaming('')}>
+          ÖZEL BELEDİYE ŞABLONU OLARAK KAYDET
+        </button>
+      ) : (
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (naming.trim()) saveCustom(naming.trim());
+          }}
+        >
+          <input
+            autoFocus
+            aria-label="Şablon adı"
+            value={naming}
+            onChange={(e) => setNaming(e.target.value)}
+            className="min-w-0 flex-1 border border-ink bg-white px-1.5 py-0.5 font-mono text-[12px] text-ink outline-none"
+          />
+          <button type="submit" className={MINI_BTN}>KAYDET</button>
+          <button type="button" className={MINI_BTN} onClick={() => setNaming(null)}>VAZGEÇ</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export default function OverrideSection(props: Props) {
+  const { zoning, dispatch } = props;
   const activeCount = DEFS.filter((d) => (zoning.overrides?.[d.key] ?? PAIY_DEFAULTS[d.key]) !== PAIY_DEFAULTS[d.key]).length;
   return (
     <Section
@@ -55,6 +172,7 @@ export default function OverrideSection({ zoning, dispatch }: Props) {
         </span>
       ) : null}
     >
+      <MunicipalityPicker {...props} />
       {DEFS.map((d) => {
         const def = PAIY_DEFAULTS[d.key];
         const current = zoning.overrides?.[d.key] ?? def;

@@ -5,7 +5,7 @@ import ParcelCanvas from '../canvas/ParcelCanvas';
 import AuxiliarySummary from '../panels/compliance/AuxiliarySummary';
 import StatusStamp from '../panels/compliance/StatusStamp';
 import { groupAuditTrail } from '../panels/compliance/group-audit';
-import { fmtAuditResult, fmtM, fmtM2, shortClause, statusLabel } from '../panels/compliance/format';
+import { fmtAuditResult, fmtM, fmtM2, shortClause, statusLabel, teyitLine } from '../panels/compliance/format';
 
 export interface PrintReportProps {
   state: StudioState;
@@ -91,6 +91,10 @@ export default function PrintReport({ state, report }: PrintReportProps) {
           ))}
         </tbody>
       </table>
+
+      <p className="mt-1 text-[8.5pt]">
+        {teyitLine(state.appliedPresetId ? zoning.overrides?.sourceNote : null)}
+      </p>
 
       <div className="avoid-break mt-4">
         <StatusStamp report={report} />

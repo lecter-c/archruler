@@ -1,4 +1,9 @@
-import type { AuditStep, ComplianceReport } from '../../../engine';
+import { TEYIT_UYARISI, type AuditStep, type ComplianceReport } from '../../../engine';
+
+/** Damga/föy altındaki teyit satırı; şablon adı yoksa yalnız uyarı. */
+export function teyitLine(presetName: string | null | undefined): string {
+  return presetName ? `Şablon: ${presetName} — ${TEYIT_UYARISI}` : TEYIT_UYARISI;
+}
 
 export type StatusLabel = 'PASS' | 'WARN' | 'FAIL';
 
