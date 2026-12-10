@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type Dispatch } from 'react';
-import { ChevronDown, Printer, Upload } from 'lucide-react';
+import { ChevronDown, FileSearch, Printer, Upload } from 'lucide-react';
 import { SCENARIO_PRESETS } from '../../engine';
 import type { StudioAction } from '../state/studio-reducer';
 
@@ -7,12 +7,13 @@ interface TopBarProps {
   presetId: string | null;
   dispatch: Dispatch<StudioAction>;
   onFile: (file: File) => void;
+  onImar: () => void;
 }
 
 const BTN =
   'inline-flex h-7 cursor-pointer items-center gap-1.5 border border-ink px-3 font-sans text-[11px] font-medium uppercase tracking-[0.08em]';
 
-export default function TopBar({ presetId, dispatch, onFile }: TopBarProps) {
+export default function TopBar({ presetId, dispatch, onFile, onImar }: TopBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -51,6 +52,14 @@ export default function TopBar({ presetId, dispatch, onFile }: TopBarProps) {
 
       <div className="ml-auto flex items-center gap-2">
         <input ref={fileRef} type="file" accept=".geojson,.json,.kml" onChange={onPick} className="hidden" />
+        <button
+          type="button"
+          onClick={onImar}
+          className={`${BTN} bg-paper text-ink hover:bg-ink hover:text-paper`}
+        >
+          <FileSearch size={14} strokeWidth={1.5} />
+          İMAR BELGESİ OKU
+        </button>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}

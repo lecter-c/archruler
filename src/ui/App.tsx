@@ -9,6 +9,7 @@ import InputPanel from './panels/InputPanel';
 import CompliancePanel from './panels/CompliancePanel';
 import ParcelCanvas from './canvas/ParcelCanvas';
 import PrintReport from './print/PrintReport';
+import ImarReaderModal from './imar/ImarReaderModal';
 
 function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes('Files');
@@ -17,6 +18,8 @@ function hasFiles(e: DragEvent): boolean {
 export default function App() {
   const [state, dispatch] = useReducer(studioReducer, undefined, initialStudioState);
   const [dragging, setDragging] = useState(false);
+  const [imarOpen, setImarOpen] = useState(false);
+  const closeImar = useCallback(() => setImarOpen(false), []);
 
   const { report, error } = useMemo(
     () => evaluateSafely({ parcel: state.parcel, zoning: state.zoning, program: state.program }),
@@ -79,7 +82,12 @@ export default function App() {
   return (
     <>
       <div className="grid h-screen grid-rows-[auto_auto_1fr] bg-paper text-ink print:hidden">
-        <TopBar presetId={state.presetId} dispatch={dispatch} onFile={(f) => void importFile(f)} />
+        <TopBar
+          presetId={state.presetId}
+          dispatch={dispatch}
+          onFile={(f) => void importFile(f)}
+          onImar={() => setImarOpen(true)}
+        />
         <ImportNotice
           notice={state.importNotice}
           onClose={() => dispatch({ type: 'setImportNotice', notice: null })}
@@ -101,6 +109,8 @@ export default function App() {
           </aside>
         </div>
       </div>
+
+      {imarOpen && <ImarReaderModal zoning={state.zoning} dispatch={dispatch} onClose={closeImar} />}
 
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-paper/90 print:hidden">

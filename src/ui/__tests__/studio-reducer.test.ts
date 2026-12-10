@@ -149,6 +149,27 @@ describe('studioReducer', () => {
     expect(s.importNotice).toBeNull();
   });
 
+  it('applyImarPatch yalnızca patch alanlarını değiştirir, diğerlerini korur', () => {
+    const before = base();
+    const out = studioReducer(before, {
+      type: 'applyImarPatch',
+      patch: { zoning: { taks: 0.33 }, specifiedSetbacks: { front: 7 }, overrides: { maxExemptionRatio: 0.2 } },
+      note: 'imar uygulandı',
+    });
+    expect(out.zoning.taks).toBe(0.33);
+    expect(out.zoning.kaks).toBe(before.zoning.kaks);
+    expect(out.zoning.maxFloors).toBe(before.zoning.maxFloors);
+    expect(out.zoning.specifiedSetbacksM?.front).toBe(7);
+    expect(out.zoning.specifiedSetbacksM?.side).toBe(before.zoning.specifiedSetbacksM?.side);
+    expect(out.zoning.specifiedSetbacksM?.rear).toBe(before.zoning.specifiedSetbacksM?.rear);
+    expect(out.zoning.overrides?.maxExemptionRatio).toBe(0.2);
+    expect(out.zoning.overrides?.balconyNetExemptionRatio).toBe(before.zoning.overrides?.balconyNetExemptionRatio);
+    expect(out.parcel).toBe(before.parcel);
+    expect(out.program).toBe(before.program);
+    expect(out.presetId).toBeNull();
+    expect(out.importNotice).toEqual({ kind: 'ok', text: 'imar uygulandı' });
+  });
+
   it('tüm birimler silinince evaluateSafely rapor üretir, emsal 0', () => {
     let s = base();
     while (s.program.units.length > 0) s = studioReducer(s, { type: 'removeUnit', index: 0 });

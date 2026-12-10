@@ -6,6 +6,7 @@ import {
   type RegulationOverrides,
   type ZoningRulesInput,
 } from '../../engine';
+import type { ImarPatch } from '../../ingestion/imar-extractor';
 import type { ParcelImportResult } from '../../ingestion/parcel-importer';
 
 export type UnitProgramInput = BuildingProgramInput['units'][number];
@@ -35,7 +36,8 @@ export type StudioAction =
   | { type: 'setEdgeCustomSetback'; edgeIndex: number; value: number | undefined }
   | { type: 'selectEdge'; edgeIndex: number | null }
   | { type: 'importParcel'; result: ParcelImportResult }
-  | { type: 'setImportNotice'; notice: StudioState['importNotice'] };
+  | { type: 'setImportNotice'; notice: StudioState['importNotice'] }
+  | { type: 'applyImarPatch'; patch: ImarPatch; note: string };
 
 function stateFromPreset(id: string, viewResetToken: number): StudioState | null {
   const preset = SCENARIO_PRESETS.find((p) => p.id === id);
@@ -179,6 +181,21 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         presetId: null,
         importNotice: { kind: 'ok', text },
         viewResetToken: state.viewResetToken + 1,
+      };
+    }
+
+    case 'applyImarPatch': {
+      const { patch, note } = action;
+      return {
+        ...state,
+        zoning: {
+          ...state.zoning,
+          ...patch.zoning,
+          specifiedSetbacksM: { ...(state.zoning.specifiedSetbacksM ?? {}), ...patch.specifiedSetbacks },
+          overrides: { ...(state.zoning.overrides ?? {}), ...patch.overrides },
+        },
+        presetId: null,
+        importNotice: { kind: 'ok', text: note },
       };
     }
 
