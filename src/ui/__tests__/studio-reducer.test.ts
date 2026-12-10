@@ -39,7 +39,7 @@ describe('studioReducer', () => {
   it('initialStudioState standard-4 preset', () => {
     const s = base();
     expect(s.presetId).toBe('standard-4');
-    expect(s.selectedEdge).toBeNull();
+    expect(s.selectedEdges).toEqual([]);
     expect(s.importNotice).toBeNull();
   });
 
@@ -109,13 +109,37 @@ describe('studioReducer', () => {
     expect(added.recessedBalconyM2).toBe(0);
   });
 
-  it('selectEdge seçer', () => {
-    expect(studioReducer(base(), { type: 'selectEdge', edgeIndex: 2 }).selectedEdge).toBe(2);
+  it('selectEdges replace/toggle/add sıralı ve benzersiz', () => {
+    let s = studioReducer(base(), { type: 'selectEdges', edgeIndices: [3, 1, 3], mode: 'replace' });
+    expect(s.selectedEdges).toEqual([1, 3]);
+    s = studioReducer(s, { type: 'selectEdges', edgeIndices: [2], mode: 'add' });
+    expect(s.selectedEdges).toEqual([1, 2, 3]);
+    s = studioReducer(s, { type: 'selectEdges', edgeIndices: [3, 0], mode: 'toggle' });
+    expect(s.selectedEdges).toEqual([0, 1, 2]);
+    s = studioReducer(s, { type: 'selectEdges', edgeIndices: [], mode: 'replace' });
+    expect(s.selectedEdges).toEqual([]);
+  });
+
+  it('setEdgesRole toplu rol atar', () => {
+    const s = studioReducer(base(), { type: 'setEdgesRole', edgeIndices: [1, 2], role: 'adjacent_wall' });
+    expect(s.parcel.edges[1]?.role).toBe('adjacent_wall');
+    expect(s.parcel.edges[2]?.role).toBe('adjacent_wall');
+    expect(s.parcel.edges[0]?.role).toBe(base().parcel.edges[0]?.role);
+    expect(s.presetId).toBeNull();
+  });
+
+  it('setEdgesCustomSetback toplu yazar, undefined kaldırır', () => {
+    let s = studioReducer(base(), { type: 'setEdgesCustomSetback', edgeIndices: [0, 1], value: 4 });
+    expect(s.parcel.edges[0]?.customSetbackM).toBe(4);
+    expect(s.parcel.edges[1]?.customSetbackM).toBe(4);
+    s = studioReducer(s, { type: 'setEdgesCustomSetback', edgeIndices: [0, 1], value: undefined });
+    expect(s.parcel.edges[0] && 'customSetbackM' in s.parcel.edges[0]).toBe(false);
+    expect(s.parcel.edges[1] && 'customSetbackM' in s.parcel.edges[1]).toBe(false);
   });
 
   it('importParcel: parsel değişir, terk 0, zoning/program korunur, seçim ve preset sıfırlanır', () => {
     let s = studioReducer(base(), { type: 'setParcel', patch: { abandonmentAreaM2: 50 } });
-    s = studioReducer(s, { type: 'selectEdge', edgeIndex: 3 });
+    s = studioReducer(s, { type: 'selectEdges', edgeIndices: [3], mode: 'replace' });
     const zoning = s.zoning;
     const program = s.program;
     const token = s.viewResetToken;
@@ -128,7 +152,7 @@ describe('studioReducer', () => {
     expect(out.parcel.abandonmentAreaM2).toBe(0);
     expect(out.zoning).toEqual(zoning);
     expect(out.program).toEqual(program);
-    expect(out.selectedEdge).toBeNull();
+    expect(out.selectedEdges).toEqual([]);
     expect(out.presetId).toBeNull();
     expect(out.viewResetToken).toBe(token + 1);
     expect(out.importNotice?.kind).toBe('ok');

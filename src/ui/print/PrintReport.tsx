@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import type { ComplianceReport } from '../../engine';
 import type { StudioState } from '../state/studio-reducer';
 import ParcelCanvas from '../canvas/ParcelCanvas';
+import AuxiliarySummary from '../panels/compliance/AuxiliarySummary';
 import StatusStamp from '../panels/compliance/StatusStamp';
+import { groupAuditTrail } from '../panels/compliance/group-audit';
 import { fmtAuditResult, fmtM, fmtM2, shortClause, statusLabel } from '../panels/compliance/format';
 
 export interface PrintReportProps {
@@ -21,7 +23,7 @@ const nf2 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
 
 function Heading({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-1 mt-4 text-[9pt] font-semibold uppercase tracking-[0.14em]">{children}</div>
+    <div className="print-heading mb-1 mt-4 text-[9pt] font-semibold uppercase tracking-[0.14em]">{children}</div>
   );
 }
 
@@ -77,7 +79,7 @@ export default function PrintReport({ state, report }: PrintReportProps) {
       </div>
 
       <Heading>Künye</Heading>
-      <table>
+      <table className="avoid-break">
         <tbody>
           {Array.from({ length: rows }, (_, i) => (
             <tr key={i}>
@@ -96,7 +98,7 @@ export default function PrintReport({ state, report }: PrintReportProps) {
 
       <Heading>Pafta — Parsel ve Yapılaşma Zarfı</Heading>
       <div className="pafta">
-        <ParcelCanvas parcel={parcel} report={report} selectedEdge={null} interactive={false} />
+        <ParcelCanvas parcel={parcel} report={report} selectedEdges={[]} interactive={false} />
       </div>
 
       {report && (
@@ -113,6 +115,10 @@ export default function PrintReport({ state, report }: PrintReportProps) {
             </tbody>
           </table>
 
+          <div className="avoid-break mt-4">
+            <AuxiliarySummary report={report} variant="print" />
+          </div>
+
           <Heading>Denetim İzi</Heading>
           <table>
             <thead>
@@ -126,21 +132,27 @@ export default function PrintReport({ state, report }: PrintReportProps) {
               </tr>
             </thead>
             <tbody>
-              {report.auditTrail.map((s, i) => (
-                <tr key={`${s.ruleId}-${i}`}>
-                  <td className="font-mono text-[8pt]">{shortClause(s.clause)}</td>
-                  <td>{s.description}</td>
-                  <td className="font-mono text-[8pt]">{s.formula}</td>
-                  <td className="num">{fmtAuditResult(s)}</td>
-                  <td
-                    className="font-mono text-[8pt] font-bold"
-                    style={{ color: s.status === 'pass' ? '#1B5E20' : s.status === 'warning' ? '#B26A00' : '#C62828' }}
-                  >
-                    {statusLabel(s.status)}
-                  </td>
-                  <td className="font-mono text-[8pt]">{s.overrideApplied ? 'OVERRIDE' : ''}</td>
-                </tr>
-              ))}
+              {groupAuditTrail(report).map((row, i) => {
+                const status = row.kind === 'single' ? row.step.status : row.status;
+                const overrideApplied = row.kind === 'single' ? row.step.overrideApplied : row.overrideApplied;
+                return (
+                  <tr key={i}>
+                    <td className="font-mono text-[8pt]">
+                      {shortClause(row.kind === 'single' ? row.step.clause : row.clause)}
+                    </td>
+                    <td>{row.kind === 'single' ? row.step.description : row.label}</td>
+                    <td className="font-mono text-[8pt]">{row.kind === 'single' ? row.step.formula : row.formula}</td>
+                    <td className="num">{row.kind === 'single' ? fmtAuditResult(row.step) : fmtM(row.setbackM)}</td>
+                    <td
+                      className="font-mono text-[8pt] font-bold"
+                      style={{ color: status === 'pass' ? '#1B5E20' : status === 'warning' ? '#B26A00' : '#C62828' }}
+                    >
+                      {statusLabel(status)}
+                    </td>
+                    <td className="font-mono text-[8pt]">{overrideApplied ? 'OVERRIDE' : ''}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </>

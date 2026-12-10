@@ -73,5 +73,9 @@ body {
   }
   .print-sheet .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .print-sheet .pafta { height: 95mm; border: 1px solid #111; break-inside: avoid; }
-  .print-sheet .avoid-break { break-inside: avoid; }
+  .print-sheet .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  .print-sheet .print-heading { break-after: avoid; page-break-after: avoid; }
+  .print-sheet .pafta { page-break-inside: avoid; }
+  .print-sheet .stamp-box { break-inside: avoid; page-break-inside: avoid; }
+  .print-sheet tr { page-break-inside: avoid; }
 }

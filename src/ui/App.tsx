@@ -98,7 +98,7 @@ export default function App() {
             <ParcelCanvas
               parcel={state.parcel}
               report={shownReport}
-              selectedEdge={state.selectedEdge}
+              selectedEdges={state.selectedEdges}
               interactive
               resetToken={state.viewResetToken}
               dispatch={dispatch}

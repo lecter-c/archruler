@@ -15,7 +15,7 @@ export interface StudioState {
   parcel: ParcelInput;
   zoning: ZoningRulesInput;
   program: BuildingProgramInput;
-  selectedEdge: number | null;
+  selectedEdges: number[];
   presetId: string | null;
   importNotice: { kind: 'ok' | 'error'; text: string } | null;
   viewResetToken: number;
@@ -34,7 +34,9 @@ export type StudioAction =
   | { type: 'removeUnit'; index: number }
   | { type: 'setEdgeRole'; edgeIndex: number; role: EdgeRole }
   | { type: 'setEdgeCustomSetback'; edgeIndex: number; value: number | undefined }
-  | { type: 'selectEdge'; edgeIndex: number | null }
+  | { type: 'setEdgesRole'; edgeIndices: number[]; role: EdgeRole }
+  | { type: 'setEdgesCustomSetback'; edgeIndices: number[]; value: number | undefined }
+  | { type: 'selectEdges'; edgeIndices: number[]; mode: 'replace' | 'toggle' | 'add' }
   | { type: 'importParcel'; result: ParcelImportResult }
   | { type: 'setImportNotice'; notice: StudioState['importNotice'] }
   | { type: 'applyImarPatch'; patch: ImarPatch; note: string };
@@ -47,7 +49,7 @@ function stateFromPreset(id: string, viewResetToken: number): StudioState | null
     parcel: input.parcel,
     zoning: input.zoning,
     program: input.program,
-    selectedEdge: null,
+    selectedEdges: [],
     presetId: preset.id,
     importNotice: null,
     viewResetToken,
@@ -141,19 +143,32 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       });
 
     case 'setEdgeRole':
+      return studioReducer(state, { type: 'setEdgesRole', edgeIndices: [action.edgeIndex], role: action.role });
+
+    case 'setEdgeCustomSetback':
+      return studioReducer(state, {
+        type: 'setEdgesCustomSetback',
+        edgeIndices: [action.edgeIndex],
+        value: action.value,
+      });
+
+    case 'setEdgesRole': {
+      const set = new Set(action.edgeIndices);
       return custom(state, {
         parcel: {
           ...state.parcel,
-          edges: state.parcel.edges.map((e) => (e.edgeIndex === action.edgeIndex ? { ...e, role: action.role } : e)),
+          edges: state.parcel.edges.map((e) => (set.has(e.edgeIndex) ? { ...e, role: action.role } : e)),
         },
       });
+    }
 
-    case 'setEdgeCustomSetback':
+    case 'setEdgesCustomSetback': {
+      const set = new Set(action.edgeIndices);
       return custom(state, {
         parcel: {
           ...state.parcel,
           edges: state.parcel.edges.map((e) => {
-            if (e.edgeIndex !== action.edgeIndex) return e;
+            if (!set.has(e.edgeIndex)) return e;
             if (action.value === undefined) {
               const { customSetbackM: _removed, ...rest } = e;
               void _removed;
@@ -163,9 +178,16 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
           }),
         },
       });
+    }
 
-    case 'selectEdge':
-      return { ...state, selectedEdge: action.edgeIndex };
+    case 'selectEdges': {
+      const next = new Set<number>(action.mode === 'replace' ? [] : state.selectedEdges);
+      for (const i of action.edgeIndices) {
+        if (action.mode === 'toggle' && next.has(i)) next.delete(i);
+        else next.add(i);
+      }
+      return { ...state, selectedEdges: [...next].sort((a, b) => a - b) };
+    }
 
     case 'importParcel': {
       const { result } = action;
@@ -177,7 +199,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       return {
         ...state,
         parcel: { ...p, abandonmentAreaM2: 0 },
-        selectedEdge: null,
+        selectedEdges: [],
         presetId: null,
         importNotice: { kind: 'ok', text },
         viewResetToken: state.viewResetToken + 1,

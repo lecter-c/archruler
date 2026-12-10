@@ -2,10 +2,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch
 import { ParcelSchema, toLocalMetric } from '../../engine';
 import type { ComplianceReport, EdgeRole, ParcelInput, Point } from '../../engine';
 import type { StudioAction } from '../state/studio-reducer';
-import EdgeToolbar from './EdgeToolbar';
+import EdgeToolbar, { type ToolbarEdge } from './EdgeToolbar';
+import { CHAIN_MAX_TURN_DEG } from './canvas-constants';
 import NorthArrow from './NorthArrow';
 import ScaleBar from './ScaleBar';
 import {
+  chainEdges,
   computeBBox,
   concaveVertexIndices,
   edgeLabels,
@@ -19,7 +21,7 @@ import {
 export interface ParcelCanvasProps {
   parcel: ParcelInput;
   report: ComplianceReport | null;
-  selectedEdge: number | null;
+  selectedEdges: readonly number[];
   interactive: boolean;
   resetToken?: number;
   dispatch?: Dispatch<StudioAction>;
@@ -51,7 +53,7 @@ interface DragState {
 export default function ParcelCanvas({
   parcel,
   report,
-  selectedEdge,
+  selectedEdges,
   interactive,
   resetToken = 0,
   dispatch,
@@ -61,6 +63,7 @@ export default function ParcelCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [hover, setHover] = useState<number | null>(null);
+  const [lastClicked, setLastClicked] = useState<number | null>(null);
   const [view, setView] = useState<{ key: string; vb: ViewBox } | null>(null);
   const drag = useRef<DragState | null>(null);
 
@@ -155,13 +158,13 @@ export default function ParcelCanvas({
   }, [interactive, zoomAt]);
 
   useEffect(() => {
-    if (!interactive || selectedEdge === null || !dispatch) return;
+    if (!interactive || selectedEdges.length === 0 || !dispatch) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dispatch({ type: 'selectEdge', edgeIndex: null });
+      if (e.key === 'Escape') dispatch({ type: 'selectEdges', edgeIndices: [], mode: 'replace' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [interactive, selectedEdge, dispatch]);
+  }, [interactive, selectedEdges.length, dispatch]);
 
   if (!parsed || !geo || geo.screen.length < 3) {
     return (
@@ -174,6 +177,7 @@ export default function ParcelCanvas({
     );
   }
 
+  const selectedSet = new Set(selectedEdges);
   const roleOf = new Map(parsed.edges.map((e) => [e.edgeIndex, e]));
   const setbackOf = new Map((report?.edgeSetbacksM ?? []).map((e) => [e.edgeIndex, e.setbackM]));
 
@@ -204,11 +208,17 @@ export default function ParcelCanvas({
     const d = drag.current;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (d && !d.moved && selectedEdge !== null) dispatch?.({ type: 'selectEdge', edgeIndex: null });
+    if (d && !d.moved && selectedEdges.length > 0) dispatch?.({ type: 'selectEdges', edgeIndices: [], mode: 'replace' });
   };
 
-  const selected = selectedEdge !== null ? roleOf.get(selectedEdge) : undefined;
-  const selectedLabel = selectedEdge !== null ? geo.labels[selectedEdge] : undefined;
+  const toolbarEdges: ToolbarEdge[] = [];
+  for (const i of selectedEdges) {
+    const e = roleOf.get(i);
+    const l = geo.labels[i];
+    if (e && l) toolbarEdges.push({ edgeIndex: i, lengthM: l.lengthM, role: e.role, customSetbackM: e.customSetbackM });
+  }
+  const chainSeed =
+    lastClicked !== null && selectedSet.has(lastClicked) ? lastClicked : (selectedEdges[selectedEdges.length - 1] ?? null);
 
   const btn =
     'h-7 min-w-7 border border-ink bg-paper px-1.5 font-mono text-[11px] text-ink hover:bg-ink hover:text-paper';
@@ -280,10 +290,10 @@ export default function ParcelCanvas({
                   vectorEffect="non-scaling-stroke"
                 />
               )}
-              {interactive && hover === i && selectedEdge !== i && (
+              {interactive && hover === i && !selectedSet.has(i) && (
                 <line {...common} stroke={ROAD} strokeWidth={2} />
               )}
-              {selectedEdge === i && (
+              {selectedSet.has(i) && (
                 <line {...common} stroke={ROAD} strokeWidth={3} strokeDasharray="7 4" />
               )}
             </g>
@@ -315,7 +325,7 @@ export default function ParcelCanvas({
         {geo.labels.map((lab) => {
           const role = roleOf.get(lab.edgeIndex)?.role ?? 'side_neighbor';
           const lenPx = lab.lengthM * pxPerUnit;
-          if (lenPx < 30 && selectedEdge !== lab.edgeIndex && hover !== lab.edgeIndex) return null;
+          if (lenPx < 30 && !selectedSet.has(lab.edgeIndex) && hover !== lab.edgeIndex) return null;
           const off = u(fsPx * 1.1 + 8 + (role === 'front_road' ? 5 : 0));
           const ax = lab.mid[0] + lab.outward[0] * off;
           const ay = lab.mid[1] + lab.outward[1] * off;
@@ -376,7 +386,10 @@ export default function ParcelCanvas({
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover((h) => (h === i ? null : h))}
-                onClick={() => dispatch({ type: 'selectEdge', edgeIndex: i })}
+                onClick={(e) => {
+                  setLastClicked(i);
+                  dispatch({ type: 'selectEdges', edgeIndices: [i], mode: e.shiftKey ? 'toggle' : 'replace' });
+                }}
               />
             );
           })}
@@ -385,7 +398,7 @@ export default function ParcelCanvas({
       <NorthArrow />
       <ScaleBar lengthM={scaleLen} widthPx={scaleWidthPx} />
 
-      {report && !(interactive && selectedEdge !== null) && (
+      {report && !(interactive && selectedEdges.length > 0) && (
         <div className="pointer-events-none absolute right-3 top-[56px] select-none text-right font-mono text-[10px] tabular-nums text-ink-2">
           ZARF {report.buildableEnvelopeAreaM2.toFixed(2)} m² · PARSEL {report.netParcelAreaM2.toFixed(2)} m²
         </div>
@@ -405,15 +418,20 @@ export default function ParcelCanvas({
         </div>
       )}
 
-      {interactive && dispatch && selectedEdge !== null && selected && selectedLabel && (
+      {interactive && dispatch && toolbarEdges.length > 0 && (
         <EdgeToolbar
-          edgeIndex={selectedEdge}
-          lengthM={selectedLabel.lengthM}
-          role={selected.role}
-          customSetbackM={selected.customSetbackM}
+          selectedEdges={toolbarEdges}
           dispatch={dispatch}
           wide={size.w >= 560}
-          onClose={() => dispatch({ type: 'selectEdge', edgeIndex: null })}
+          onClose={() => dispatch({ type: 'selectEdges', edgeIndices: [], mode: 'replace' })}
+          onChain={() => {
+            if (chainSeed === null) return;
+            dispatch({
+              type: 'selectEdges',
+              edgeIndices: chainEdges(geo.local, chainSeed, CHAIN_MAX_TURN_DEG),
+              mode: 'replace',
+            });
+          }}
         />
       )}
 

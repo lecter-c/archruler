@@ -2,6 +2,7 @@ import type { ComplianceReport } from '../../engine';
 import StatusStamp from './compliance/StatusStamp';
 import MetricBar from './compliance/MetricBar';
 import AuditTrail from './compliance/AuditTrail';
+import AuxiliarySummary from './compliance/AuxiliarySummary';
 import { fmtM2, fmtM2Pair, footprintLimiter } from './compliance/format';
 
 export interface CompliancePanelProps {
@@ -73,7 +74,8 @@ export default function CompliancePanel({ report, error, stale }: CompliancePane
             }
             noteFail={report.exemption30OverflowToEmsalM2 > 0}
           />
-          <AuditTrail steps={report.auditTrail} />
+          <AuxiliarySummary report={report} variant="panel" />
+          <AuditTrail report={report} />
         </div>
       )}
     </div>

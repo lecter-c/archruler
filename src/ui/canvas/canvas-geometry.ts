@@ -143,3 +143,65 @@ export function signedAreaOf(points: readonly Point[]): number {
   }
   return s / 2;
 }
+
+function edgeDirection(poly: readonly Point[], i: number): number {
+  const a = poly[i];
+  const b = poly[(i + 1) % poly.length];
+  if (!a || !b) return 0;
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
+}
+
+/** İki ardışık kenar arasındaki işaretsiz kırılma açısı (derece, 0 = düz devam). */
+export function turnAngleDeg(poly: readonly Point[], i: number, j: number): number {
+  let d = Math.abs(edgeDirection(poly, i) - edgeDirection(poly, j));
+  if (d > Math.PI) d = 2 * Math.PI - d;
+  return (d * 180) / Math.PI;
+}
+
+/**
+ * Seed kenarından iki yöne yürüyerek kırılma açısı `maxTurnDeg` veya altında kalan
+ * komşuları zincire ekler. Sonuç sıralıdır; tüm halka eklenirse durur.
+ */
+export function chainEdges(localPoly: readonly Point[], seed: number, maxTurnDeg: number): number[] {
+  const n = localPoly.length;
+  if (n === 0 || seed < 0 || seed >= n) return [];
+  const set = new Set<number>([seed]);
+  let cur = seed;
+  while (set.size < n) {
+    const next = (cur + 1) % n;
+    if (set.has(next) || turnAngleDeg(localPoly, cur, next) > maxTurnDeg) break;
+    set.add(next);
+    cur = next;
+  }
+  cur = seed;
+  while (set.size < n) {
+    const prev = (cur + n - 1) % n;
+    if (set.has(prev) || turnAngleDeg(localPoly, prev, cur) > maxTurnDeg) break;
+    set.add(prev);
+    cur = prev;
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+/** [0,2,3,4,10] → "#0, #2–#4, #10" */
+export function formatEdgeRanges(indices: readonly number[]): string {
+  return edgeRangeParts(indices).join(', ');
+}
+
+export function edgeRangeParts(indices: readonly number[]): string[] {
+  const sorted = [...new Set(indices)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let i = 0;
+  while (i < sorted.length) {
+    const start = sorted[i] as number;
+    let end = start;
+    while (i + 1 < sorted.length && (sorted[i + 1] as number) === end + 1) {
+      i += 1;
+      end = sorted[i] as number;
+    }
+    if (end - start >= 2) parts.push(`#${start}–#${end}`);
+    else for (let k = start; k <= end; k++) parts.push(`#${k}`);
+    i += 1;
+  }
+  return parts;
+}
