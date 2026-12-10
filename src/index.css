@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #FAFAFA;
+  --color-ink: #111111;
+  --color-ink-2: #8A8A8A;
+  --color-hair: #D4D4D4;
+  --color-pass: #1B5E20;
+  --color-warn: #B26A00;
+  --color-fail: #C62828;
+  --color-road: #E8590C;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --radius-*: initial;
+  --shadow-*: initial;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
