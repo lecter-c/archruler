@@ -5,7 +5,8 @@ import { ComplianceReportSchema, type AuditStep, type ComplianceReport } from '.
 import { PAIY_VERSION } from './paiy-defaults';
 import { round2 } from './round';
 import { computeSetbacks } from './setbacks';
-import { computeBuildableEnvelope, toLocalMetric } from './geometry';
+import { computeBuildableEnvelope, concaveVertexCount, toLocalMetric } from './geometry';
+import { computeHeight } from './height';
 import { computeTaksKaks } from './taks-kaks';
 import { computeExemption30 } from './exemption-30';
 
@@ -31,7 +32,32 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
   });
   const ex = computeExemption30({ maxEmsalAreaM2: taks.maxEmsalAreaM2, zoning, program });
 
-  const auditTrail: AuditStep[] = [...setbacks.audit, ...envelope.audit, ...taks.audit, ...ex.audit];
+  const height = computeHeight({ zoning, program });
+  const concaveCount = concaveVertexCount(local);
+  const convexityAudit: AuditStep[] =
+    concaveCount === 0
+      ? []
+      : [
+          {
+            ruleId: 'geometry.convexity',
+            clause: 'PAİY Md. 23',
+            description:
+              'Parsel konkav (içbükey): kenar bazlı yarı-düzlem kesişimi yapılaşma zarfını olması gerekenden dar hesaplayabilir; zarfı elle kontrol edin',
+            formula: `konkav köşe sayısı = ${concaveCount}`,
+            result: concaveCount,
+            unit: 'adet',
+            status: 'warning',
+            overrideApplied: false,
+          },
+        ];
+
+  const auditTrail: AuditStep[] = [
+    ...setbacks.audit,
+    ...height.audit,
+    ...convexityAudit,
+    ...envelope.audit, ...taks.audit,
+    ...ex.audit,
+  ];
 
   return ComplianceReportSchema.parse({
     netParcelAreaM2: round2(taks.netAreaM2),
@@ -56,6 +82,7 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     nonPoolExemptTotalM2: round2(ex.nonPoolExemptTotalM2),
     totalEmsalConsumedM2: round2(ex.totalEmsalConsumedM2),
     remainingEmsalM2: round2(ex.remainingEmsalM2),
+    parcelIsConvex: concaveCount === 0,
     isCompliant: !auditTrail.some((s) => s.status === 'fail'),
     paiyVersion: `${PAIY_VERSION.abbreviation} ${PAIY_VERSION.engineRuleSetVersion}`,
     auditTrail,

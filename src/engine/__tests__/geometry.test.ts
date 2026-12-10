@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  concaveVertexCount,
+  isConvexPolygon,
   computeBuildableEnvelope,
   polygonArea,
   polygonSignedArea,
@@ -128,5 +130,27 @@ describe('geometry', () => {
         { edgeIndex: 3, setbackM: 0 },
       ]),
     ).toThrow();
+  });
+});
+
+describe('konvekslik', () => {
+  const sq: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const L: Point[] = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+
+  it('kare CCW ve CW konveks', () => {
+    expect(isConvexPolygon(sq)).toBe(true);
+    expect(isConvexPolygon([...sq].reverse())).toBe(true);
+  });
+
+  it('L-şekli konveks değil, 1 konkav köşe (CCW ve CW)', () => {
+    expect(isConvexPolygon(L)).toBe(false);
+    expect(concaveVertexCount(L)).toBe(1);
+    expect(concaveVertexCount([...L].reverse())).toBe(1);
+  });
+
+  it('ara noktası doğrusal kare konveks', () => {
+    const p: Point[] = [[0, 0], [5, 0], [10, 0], [10, 10], [0, 10]];
+    expect(isConvexPolygon(p)).toBe(true);
+    expect(concaveVertexCount(p)).toBe(0);
   });
 });

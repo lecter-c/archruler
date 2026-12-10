@@ -15,6 +15,7 @@ const Area = z.number().min(0).default(0);
 export const BuildingProgramSchema = z.object({
   plannedFloors: z.number().int().min(1),
   plannedFootprintM2: z.number().min(0),
+  plannedHeightM: z.number().positive().optional(),
   units: z.array(UnitProgramSchema),
   poolExemptAreasM2: z
     .object({

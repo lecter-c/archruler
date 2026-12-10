@@ -43,6 +43,32 @@ export function polygonArea(poly: readonly Point[]): number {
   return Math.abs(polygonSignedArea(poly));
 }
 
+/**
+ * Konkav köşe sayısı: çapraz çarpım işareti poligonun genel yönelimine (işaretli alan)
+ * ters olan köşeler. |çapraz çarpım| <= comparisonEpsilon doğrusal sayılır, konkav değildir.
+ */
+export function concaveVertexCount(poly: readonly Point[]): number {
+  const n = poly.length;
+  if (n < 4) return 0;
+  const orientation = Math.sign(polygonSignedArea(poly));
+  if (orientation === 0) return 0;
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const a = poly[(i + n - 1) % n];
+    const b = poly[i];
+    const c = poly[(i + 1) % n];
+    if (!a || !b || !c) continue;
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cross) <= D.comparisonEpsilon) continue;
+    if (Math.sign(cross) !== orientation) count++;
+  }
+  return count;
+}
+
+export function isConvexPolygon(poly: readonly Point[]): boolean {
+  return concaveVertexCount(poly) === 0;
+}
+
 export interface EdgeSetbackInput {
   edgeIndex: number;
   setbackM: number;

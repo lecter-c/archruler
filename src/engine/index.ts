@@ -13,3 +13,7 @@ export {
 export { computeTaksKaks, type TaksKaksInput, type TaksKaksResult } from './rules/taks-kaks';
 export { computeExemption30, type Exemption30Input, type Exemption30Result } from './rules/exemption-30';
 export { evaluateCompliance, type EvaluateInput } from './rules/evaluator';
+export { computeHeight, type HeightInput } from './rules/height';
+export { concaveVertexCount, isConvexPolygon } from './rules/geometry';
+export { rectParcel, zoningOf, programOf, STD_ROLES, type Roles } from './presets/builders';
+export { SCENARIO_PRESETS, type ScenarioPreset } from './presets/scenarios';

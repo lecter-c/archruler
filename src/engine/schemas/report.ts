@@ -34,6 +34,7 @@ export const ComplianceReportSchema = z.object({
   nonPoolExemptTotalM2: z.number(),
   totalEmsalConsumedM2: z.number(),
   remainingEmsalM2: z.number(),
+  parcelIsConvex: z.boolean(),
   isCompliant: z.boolean(),
   paiyVersion: z.string(),
   auditTrail: z.array(AuditStepSchema),
