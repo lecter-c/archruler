@@ -12,7 +12,7 @@ interface InputPanelProps {
 
 export default function InputPanel({ state, dispatch }: InputPanelProps) {
   return (
-    <aside className="min-h-0 overflow-y-auto border-r border-ink bg-paper">
+    <aside className="min-h-0 overflow-y-auto overflow-x-hidden border-r border-ink bg-paper">
       <ParcelSection parcel={state.parcel} dispatch={dispatch} />
       <ZoningSection zoning={state.zoning} dispatch={dispatch} />
       <OverrideSection zoning={state.zoning} dispatch={dispatch} />

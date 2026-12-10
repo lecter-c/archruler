@@ -9,6 +9,7 @@ interface EdgeToolbarProps {
   role: EdgeRole;
   customSetbackM: number | undefined;
   dispatch: Dispatch<StudioAction>;
+  wide: boolean;
   onClose: () => void;
 }
 
@@ -25,17 +26,18 @@ export default function EdgeToolbar({
   role,
   customSetbackM,
   dispatch,
+  wide,
   onClose,
 }: EdgeToolbarProps) {
   const adjacent = role === 'adjacent_wall';
   return (
     <div
-      className="absolute left-1/2 top-3 z-10 -translate-x-1/2 border border-ink bg-paper"
+      className="absolute left-1/2 top-3 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 border border-ink bg-paper"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between border-b border-hair px-2 py-1">
         <span className="font-mono text-[11px] tracking-[0.08em] tabular-nums text-ink">
-          KENAR {edgeIndex + 1} · {lengthM.toFixed(2)} m
+          KENAR {edgeIndex} · {lengthM.toFixed(2)} m
         </span>
         <button
           type="button"
@@ -46,13 +48,13 @@ export default function EdgeToolbar({
           ×
         </button>
       </div>
-      <div className="flex">
+      <div className={wide ? 'flex' : 'grid grid-cols-2'}>
         {ROLES.map((r, i) => (
           <button
             key={r.role}
             type="button"
             onClick={() => dispatch({ type: 'setEdgeRole', edgeIndex, role: r.role })}
-            className={`border-ink px-2 py-1 font-sans text-[11px] ${i > 0 ? 'border-l' : ''} ${
+            className={`whitespace-nowrap border-ink px-2 py-1 font-sans text-[11px] ${wide ? (i > 0 ? 'border-l' : '') : `${i % 2 === 1 ? 'border-l' : ''} ${i >= 2 ? 'border-t' : ''}`} ${
               role === r.role ? 'bg-ink text-paper' : 'bg-paper text-ink hover:bg-ink hover:text-paper'
             }`}
           >
@@ -60,7 +62,7 @@ export default function EdgeToolbar({
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2 border-t border-hair px-2 py-1">
+      <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap border-t border-hair px-2 py-1">
         <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-2">Özel çekme</span>
         {adjacent ? (
           <span className="w-24 border border-hair px-1.5 py-1 text-right font-mono text-[11px] text-ink-2">

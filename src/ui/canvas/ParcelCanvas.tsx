@@ -376,7 +376,7 @@ export default function ParcelCanvas({
       <NorthArrow />
       <ScaleBar lengthM={scaleLen} widthPx={scaleWidthPx} />
 
-      {report && (
+      {report && !(interactive && selectedEdge !== null) && (
         <div className="pointer-events-none absolute right-3 top-[56px] select-none text-right font-mono text-[10px] tabular-nums text-ink-2">
           ZARF {report.buildableEnvelopeAreaM2.toFixed(2)} m² · PARSEL {report.netParcelAreaM2.toFixed(2)} m²
         </div>
@@ -403,6 +403,7 @@ export default function ParcelCanvas({
           role={selected.role}
           customSetbackM={selected.customSetbackM}
           dispatch={dispatch}
+          wide={size.w >= 560}
           onClose={() => dispatch({ type: 'selectEdge', edgeIndex: null })}
         />
       )}
@@ -415,7 +416,7 @@ export default function ParcelCanvas({
       )}
 
       {report && !report.parcelIsConvex && (
-        <div className="pointer-events-none absolute bottom-3 left-1/2 max-w-[46%] -translate-x-1/2 border border-warn bg-paper px-2.5 py-1.5 text-center text-[11px] leading-snug text-ink">
+        <div className="pointer-events-none absolute bottom-[52px] left-1/2 max-w-[calc(100%-24px)] -translate-x-1/2 border border-warn bg-paper px-2.5 py-1.5 text-center text-[11px] leading-snug text-ink">
           <span className="font-bold uppercase text-warn">⚠ KONKAV PARSEL</span>
           {' — zarf olması gerekenden dar hesaplanmış olabilir; elle kontrol edin'}
         </div>

@@ -67,7 +67,7 @@ export default function NumberField({
 
   return (
     <label
-      className={`group flex items-center border border-hair border-b-ink-2 bg-white focus-within:border-b-2 focus-within:border-ink ${width} ${className}`}
+      className={`group flex min-w-0 items-center border border-hair border-b-ink-2 bg-white focus-within:border-b-2 focus-within:border-ink ${width} ${className}`}
     >
       <input
         type="text"

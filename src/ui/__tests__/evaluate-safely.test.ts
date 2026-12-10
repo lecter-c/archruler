@@ -15,13 +15,13 @@ describe('evaluateSafely', () => {
     expect(r.error).toBeNull();
   });
 
-  it('kaks NaN → rapor null, hata dolu (alan yolu ile)', () => {
+  it('kaks NaN → rapor null, hata dolu (alan etiketi ile)', () => {
     const input = preset('standard-4');
     input.zoning.kaks = Number.NaN;
     const r = evaluateSafely(input);
     expect(r.report).toBeNull();
     expect(r.error).not.toBeNull();
-    expect(r.error).toContain('kaks');
+    expect(r.error).toContain('KAKS');
   });
 
   it('terk >= tapu → düz Error yakalanır, Türkçe "net" mesajı', () => {
@@ -38,5 +38,30 @@ describe('evaluateSafely', () => {
     const r = evaluateSafely(input);
     expect(r.error).toBeNull();
     expect(r.report).not.toBeNull();
+  });
+
+  it('KAKS NaN → Türkçe etiketli mesaj', () => {
+    const input = preset('standard-4');
+    input.zoning.kaks = Number.NaN;
+    const r = evaluateSafely(input);
+    expect(r.error).toContain('KAKS: geçerli bir sayı girin');
+    expect(r.error).not.toContain('Invalid');
+  });
+
+  it('birim alanı etiketi 1 tabanlı bölüm numarası taşır', () => {
+    const input = preset('standard-4');
+    input.program.units[1]!.netAreaM2 = Number.NaN;
+    const r = evaluateSafely(input);
+    expect(r.error).toContain('Bölüm 2 net alan: geçerli bir sayı girin');
+  });
+
+  it('min/max ihlali Türkçe', () => {
+    const input = preset('standard-4');
+    input.zoning.taks = 1.5;
+    const r = evaluateSafely(input);
+    expect(r.error).toContain('TAKS: en fazla 1 olmalı');
+    const input2 = preset('standard-4');
+    input2.program.plannedFloors = 0;
+    expect(evaluateSafely(input2).error).toContain('Kat sayısı: en az 1 olmalı');
   });
 });
