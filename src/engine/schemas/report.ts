@@ -17,9 +17,17 @@ export const ComplianceReportSchema = z.object({
   netParcelAreaM2: z.number(),
   appliedSetbacksM: z.object({ front: z.number(), side: z.number(), rear: z.number() }),
   edgeSetbacksM: z.array(
-    z.object({ edgeIndex: z.number().int(), role: EdgeRoleEnum, setbackM: z.number() }),
+    z.object({
+      edgeIndex: z.number().int(),
+      role: EdgeRoleEnum,
+      setbackM: z.number(),
+      source: z.enum(['custom', 'specified', 'default', 'adjacent']),
+      overrideApplied: z.boolean(),
+    }),
   ),
   buildableEnvelopePolygon: z.array(z.tuple([z.number(), z.number()])),
+  envelopeMethod: z.enum(['boolean', 'boolean-retry', 'halfplane-fallback']),
+  buildableEnvelopeParts: z.array(z.array(z.tuple([z.number(), z.number()]))),
   buildableEnvelopeAreaM2: z.number(),
   maxTaksAreaM2: z.number().nullable(),
   plannedFootprintM2: z.number(),

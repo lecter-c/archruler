@@ -69,7 +69,7 @@ describe('Konkav parsel uyarısı', () => {
       program: programOf({ plannedFloors: 4 }),
     });
     const s = find(r, 'geometry.convexity');
-    expect(s?.status).toBe('warning');
+    expect(s?.status).toBe('pass');
     expect(s?.clause).toBe('PAİY Md. 23');
     expect(s?.result).toBe(1);
     expect(s?.unit).toBe('adet');

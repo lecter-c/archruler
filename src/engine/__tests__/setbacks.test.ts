@@ -96,4 +96,22 @@ describe('computeSetbacks', () => {
     );
     expect(r.appliedSetbacksM).toEqual({ front: 5, side: 4, rear: 4 });
   });
+
+  it('kenar çekme kaynağı: custom, adjacent, specified, default', () => {
+    const roles: ['front_road', 'adjacent_wall', 'rear_neighbor', 'side_neighbor'] = [
+      'front_road', 'adjacent_wall', 'rear_neighbor', 'side_neighbor',
+    ];
+    const r = computeSetbacks(
+      rectParcel({ w: 20, d: 30, roles, custom: [6, undefined, undefined, undefined] }),
+      zoningOf({ specifiedSetbacksM: { front: null, side: 4, rear: null } }),
+      4,
+    );
+    const src = (i: number) => r.edgeSetbacks.find((e) => e.edgeIndex === i)?.source;
+    expect(src(0)).toBe('custom');
+    expect(src(1)).toBe('adjacent');
+    expect(src(2)).toBe('default');
+    expect(src(3)).toBe('specified');
+    expect(r.edgeSetbacks[0]?.overrideApplied).toBe(true);
+    expect(r.edgeSetbacks[1]?.overrideApplied).toBe(false);
+  });
 });

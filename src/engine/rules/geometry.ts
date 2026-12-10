@@ -1,3 +1,4 @@
+import polygonClipping from 'polygon-clipping';
 import type { AuditStep } from '../schemas/report';
 import { PAIY_DEFAULTS as D } from './paiy-defaults';
 import { round2 } from './round';
@@ -74,11 +75,32 @@ export interface EdgeSetbackInput {
   setbackM: number;
 }
 
-export interface EnvelopeResult {
+export interface HalfPlaneEnvelopeResult {
   polygon: Point[];
   areaM2: number;
   audit: AuditStep[];
 }
+
+export interface EnvelopeResult {
+  /** En büyük parça (geriye uyum). */
+  polygon: Point[];
+  /** Alana göre azalan sıralı parçalar. */
+  parts: Point[][];
+  /** Parçaların toplam alanı. */
+  areaM2: number;
+  method: 'boolean' | 'boolean-retry' | 'halfplane-fallback';
+  audit: AuditStep[];
+}
+
+/** İçbükey köşelerdeki dairesel güvenlik bölgesinin kenar sayısı. Sayısal sabit, mevzuat değil. */
+const ARC_SEGMENTS = 96;
+/** Bundan küçük kırıntı parçalar elenir (m²). Sayısal sabit, mevzuat değil. */
+const MIN_PART_AREA_M2 = 0.01;
+/** polygon-clipping hata verirse kaydırmalı yeniden deneme sayısı ve adımı (m). Sayısal sabit. */
+/** Şerit uzantısının bileşen ucunu aşan güvenlik payı (m). Sayısal sabit. */
+const EXTENSION_MARGIN_M = 0.001;
+const RETRY_SHIFTS = 6;
+const RETRY_SHIFT_STEP = 0.3737;
 
 function clipHalfPlane(poly: Point[], n: Point, a: Point, d: number): Point[] {
   const f = (p: Point): number => n[0] * (p[0] - a[0]) + n[1] * (p[1] - a[1]) - d;
@@ -124,10 +146,10 @@ function dedupe(poly: Point[]): Point[] {
  * BİLİNEN SINIR: Konkav parsellerde yarı-düzlem kesişimi zarfı olması gerekenden fazla
  * daraltabilir (her kenarın sonsuz uzantısı kırpmaya katılır).
  */
-export function computeBuildableEnvelope(
+export function computeHalfPlaneEnvelope(
   localCoords: readonly Point[],
   edgeSetbacks: readonly EdgeSetbackInput[],
-): EnvelopeResult {
+): HalfPlaneEnvelopeResult {
   const n = localCoords.length;
   if (n < 3) throw new Error('Poligon en az 3 köşe içermeli');
   const signed = polygonSignedArea(localCoords);
@@ -177,4 +199,228 @@ export function computeBuildableEnvelope(
     },
   ];
   return { polygon: poly, areaM2: area, audit };
+}
+
+function unionAll(polys: polygonClipping.Polygon[]): polygonClipping.MultiPolygon {
+  let acc: polygonClipping.MultiPolygon = [];
+  for (const poly of polys) acc = acc.length === 0 ? [poly] : polygonClipping.union(acc, [poly]);
+  return acc;
+}
+
+function circumscribedDisc(center: Point, r: number): Point[] {
+  const R = r / Math.cos(Math.PI / ARC_SEGMENTS);
+  const out: Point[] = [];
+  for (let k = 0; k < ARC_SEGMENTS; k++) {
+    const t = (2 * Math.PI * k) / ARC_SEGMENTS;
+    out.push([center[0] + R * Math.cos(t), center[1] + R * Math.sin(t)]);
+  }
+  return out;
+}
+
+function booleanEnvelope(
+  pts: readonly Point[],
+  normals: readonly Point[],
+  ds: readonly number[],
+  orientation: number,
+): polygonClipping.MultiPolygon {
+  const n = pts.length;
+  const removed: polygonClipping.Polygon[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const nm = normals[i];
+    const d = ds[i];
+    if (!a || !b || !nm || d === undefined || d <= 0) {
+      continue;
+    }
+    const strip: Point[] = [a, b, [b[0] + nm[0] * d, b[1] + nm[1] * d], [a[0] + nm[0] * d, a[1] + nm[1] * d]];
+    removed.push([strip]);
+  }
+
+  let minPX = Infinity;
+  let minPY = Infinity;
+  let maxPX = -Infinity;
+  let maxPY = -Infinity;
+  for (const p of pts) {
+    minPX = Math.min(minPX, p[0]);
+    minPY = Math.min(minPY, p[1]);
+    maxPX = Math.max(maxPX, p[0]);
+    maxPY = Math.max(maxPY, p[1]);
+  }
+  const extendLen = Math.hypot(maxPX - minPX, maxPY - minPY);
+  const parcelRing: Point[] = pts.map((p): Point => [p[0], p[1]]);
+  const isConvexVertex: boolean[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i + n - 1) % n];
+    const v = pts[i];
+    const next = pts[(i + 1) % n];
+    if (!prev || !v || !next) {
+      isConvexVertex.push(false);
+      continue;
+    }
+    const cross = (v[0] - prev[0]) * (next[1] - v[1]) - (v[1] - prev[1]) * (next[0] - v[0]);
+    isConvexVertex.push(Math.abs(cross) > D.comparisonEpsilon && Math.sign(cross) === orientation);
+  }
+
+  // Dışbükey uç köşede şerit, kenar doğrultusunda uzatılır (yarı-düzlem bandı gibi). Uzantı
+  // uzunluğu, bandın parselle kesişiminin yalnızca köşeye bitişik bileşeninin kapsadığı kadardır
+  // (başka parçalara taşmaz); çıkarılan şekil kırpılmamış dikdörtgendir (kenar çakışması olmasın).
+  const addExtension = (v: Point, dir: Point, nm: Point, d: number): void => {
+    const far: Point = [v[0] + dir[0] * extendLen, v[1] + dir[1] * extendLen];
+    const full: Point[] = [v, far, [far[0] + nm[0] * d, far[1] + nm[1] * d], [v[0] + nm[0] * d, v[1] + nm[1] * d]];
+    let reach = 0;
+    for (const poly of polygonClipping.intersection([parcelRing], [full])) {
+      const outer = poly[0];
+      if (!outer || !outer.some((q) => Math.hypot(q[0] - v[0], q[1] - v[1]) <= 1e-6)) continue;
+      for (const q of outer) reach = Math.max(reach, (q[0] - v[0]) * dir[0] + (q[1] - v[1]) * dir[1]);
+    }
+    if (reach <= 0) return;
+    const end: Point = [v[0] + dir[0] * (reach + EXTENSION_MARGIN_M), v[1] + dir[1] * (reach + EXTENSION_MARGIN_M)];
+    removed.push([[v, end, [end[0] + nm[0] * d, end[1] + nm[1] * d], [v[0] + nm[0] * d, v[1] + nm[1] * d]]]);
+  };
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const nm = normals[i];
+    const d = ds[i];
+    if (!a || !b || !nm || d === undefined || d <= 0) continue;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const dir: Point = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    if (isConvexVertex[(i + 1) % n]) addExtension(b, dir, nm, d);
+    if (isConvexVertex[i]) addExtension(a, [-dir[0], -dir[1]], nm, d);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const pi = (i + n - 1) % n;
+    const v = pts[i];
+    const d0 = ds[pi];
+    const d1 = ds[i];
+    if (!v || d0 === undefined || d1 === undefined || isConvexVertex[i]) continue;
+    const prev = pts[pi];
+    const next = pts[(i + 1) % n];
+    if (!prev || !next) continue;
+    const cross = (v[0] - prev[0]) * (next[1] - v[1]) - (v[1] - prev[1]) * (next[0] - v[0]);
+    if (Math.abs(cross) <= D.comparisonEpsilon) continue;
+    if (d0 > 0) removed.push([circumscribedDisc(v, d0)]);
+    if (d1 > 0) removed.push([circumscribedDisc(v, d1)]);
+  }
+
+  if (removed.length === 0) return [[parcelRing]];
+  return polygonClipping.difference([parcelRing], unionAll(removed));
+
+}
+
+/**
+ * Kenar bazlı boolean-fark yapılaşma zarfı: parsel \ (çekme şeritleri ∪ içbükey köşe daireleri ∪
+ * dışbükey köşe şerit uzantıları). Konkav parsellerde yarı-düzlem yöntemi gibi aşırı daralmaz; zarf birden
+ * çok parçaya bölünebilir. Kenar i = köşe[i] -> köşe[i+1].
+ */
+export function computeBuildableEnvelope(
+  localCoords: readonly Point[],
+  edgeSetbacks: readonly EdgeSetbackInput[],
+): EnvelopeResult {
+  const n = localCoords.length;
+  if (n < 3) throw new Error('Poligon en az 3 köşe içermeli');
+  const signed = polygonSignedArea(localCoords);
+  if (Math.abs(signed) <= D.comparisonEpsilon) throw new Error('Poligon alanı sıfır (dejenere)');
+  const ccw = signed > 0;
+  const orientation = ccw ? 1 : -1;
+
+  // Hassasiyet için bbox min'e göre ötele.
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const c of localCoords) {
+    if (c[0] < minX) minX = c[0];
+    if (c[1] < minY) minY = c[1];
+  }
+  const pts: Point[] = localCoords.map((c): Point => [c[0] - minX, c[1] - minY]);
+
+  const setbackByEdge = new Map<number, number>();
+  for (const s of edgeSetbacks) setbackByEdge.set(s.edgeIndex, s.setbackM);
+
+  const ds: number[] = [];
+  const normals: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    if (!a || !b) throw new Error(`Kenar ${i} eksik`);
+    const d = setbackByEdge.get(i);
+    if (d === undefined) throw new Error(`Kenar ${i} için çekme mesafesi verilmemiş`);
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    if (len <= 0) throw new Error(`Kenar ${i} dejenere (uzunluk 0)`);
+    ds.push(d);
+    normals.push(ccw ? [-dy / len, dx / len] : [dy / len, -dx / len]);
+  }
+
+  // polygon-clipping nadiren (neredeyse çakışık kenarlarda) hata verebilir: sabit, belirleyici
+  // küçük kaydırmalarla yeniden dene; hepsi başarısız olursa yarı-düzlem sonucuna düş.
+  let result: polygonClipping.MultiPolygon | null = null;
+  let attempts = 0;
+  for (let attempt = 0; attempt < RETRY_SHIFTS && result === null; attempt++) {
+    attempts++;
+    const sh = attempt * RETRY_SHIFT_STEP;
+    try {
+      const shifted = pts.map((p): Point => [p[0] + sh, p[1] + sh]);
+      const r = booleanEnvelope(shifted, normals, ds, orientation);
+      result = r.map((poly) => poly.map((ring) => ring.map((q): Point => [q[0] - sh, q[1] - sh])));
+    } catch {
+      result = null;
+    }
+  }
+  const method: EnvelopeResult['method'] =
+    result === null ? 'halfplane-fallback' : attempts > 1 ? 'boolean-retry' : 'boolean';
+  if (result === null) {
+    const hp = computeHalfPlaneEnvelope(localCoords, edgeSetbacks);
+    result = hp.polygon.length >= 3 ? [[hp.polygon.map((q): Point => [q[0] - minX, q[1] - minY])]] : [];
+  }
+
+  const parts: { ring: Point[]; area: number }[] = [];
+  for (const poly of result) {
+    const outer = poly[0];
+    if (!outer) continue;
+    const ring = dedupe(outer.map((p): Point => [p[0] + minX, p[1] + minY]));
+    if (ring.length < 3) continue;
+    let area = polygonArea(ring);
+    for (let h = 1; h < poly.length; h++) {
+      const hole = poly[h];
+      if (hole) area -= polygonArea(hole);
+    }
+    if (area < Math.max(D.comparisonEpsilon, MIN_PART_AREA_M2)) continue;
+    parts.push({ ring, area });
+  }
+  parts.sort((x, y) => y.area - x.area);
+
+  const areaM2 = parts.reduce((s, p) => s + p.area, 0);
+  const ok = parts.length > 0;
+  const audit: AuditStep[] = [
+    {
+      ruleId: 'geometry.envelope',
+      clause: 'PAİY Md. 23',
+      description: ok
+        ? 'Çekme mesafeleri sonrası yapılaşma zarfı hesaplandı'
+        : 'Çekme mesafeleri sonrası yapılaşma zarfı kalmıyor',
+      formula: ok ? `Σ(xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ)/2 = ${round2(areaM2)}` : 'zarf alanı = 0',
+      result: round2(areaM2),
+      unit: 'm2',
+      status: ok ? 'pass' : 'fail',
+      overrideApplied: false,
+    },
+  ];
+  if (method === 'halfplane-fallback') {
+    audit.push({
+      ruleId: 'geometry.envelope-method',
+      clause: 'PAİY Md. 23',
+      description:
+        'Boolean zarf hesabı sayısal olarak kararsız kaldı; yarı-düzlem yöntemine düşüldü (konkav parselde zarf olması gerekenden dar olabilir)',
+      formula: `deneme sayısı = ${attempts}`,
+      result: attempts,
+      unit: 'adet',
+      status: 'warning',
+      overrideApplied: false,
+    });
+  }
+  const rings = parts.map((p) => p.ring);
+  return { polygon: rings[0] ?? [], parts: rings, areaM2: ok ? areaM2 : 0, method, audit };
 }

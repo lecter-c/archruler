@@ -3,6 +3,7 @@ import {
   concaveVertexCount,
   isConvexPolygon,
   computeBuildableEnvelope,
+  computeHalfPlaneEnvelope,
   polygonArea,
   polygonSignedArea,
   toLocalMetric,
@@ -152,5 +153,110 @@ describe('konvekslik', () => {
     const p: Point[] = [[0, 0], [5, 0], [10, 0], [10, 10], [0, 10]];
     expect(isConvexPolygon(p)).toBe(true);
     expect(concaveVertexCount(p)).toBe(0);
+  });
+});
+
+function uniform(d: number, n: number): { edgeIndex: number; setbackM: number }[] {
+  return Array.from({ length: n }, (_, i) => ({ edgeIndex: i, setbackM: d }));
+}
+
+function convexHull(points: Point[]): Point[] {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: Point, a: Point, b: Point): number =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: Point[] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper: Point[] = [];
+  for (const p of [...pts].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper];
+}
+
+describe('computeBuildableEnvelope (boolean fark)', () => {
+  it('özellik: 200 konveks çokgende yarı-düzlem yöntemiyle alan farkı <= 0.01 m2', () => {
+    let seed = 12345;
+    const rnd = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let checked = 0;
+    let fallbacks = 0;
+    for (let t = 0; t < 200; t++) {
+      const k = 5 + Math.floor(rnd() * 8);
+      const raw: Point[] = [];
+      for (let i = 0; i < k; i++) {
+        const ang = rnd() * 2 * Math.PI;
+        const rad = 30 + rnd() * 20;
+        raw.push([rad * Math.cos(ang), rad * Math.sin(ang)]);
+      }
+      const hull = convexHull(raw);
+      if (hull.length < 3) continue;
+      const sb = hull.map((_, i) => ({ edgeIndex: i, setbackM: rnd() < 0.3 ? 0 : rnd() * 6 }));
+      const a = computeBuildableEnvelope(hull, sb);
+      const b = computeHalfPlaneEnvelope(hull, sb);
+      expect(Math.abs(a.areaM2 - b.areaM2)).toBeLessThanOrEqual(0.01);
+      if (a.method === 'halfplane-fallback') fallbacks++;
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(150);
+    expect(fallbacks).toBe(0);
+  });
+
+  it('dikdörtgen ve yamuk eski yöntemle aynı', () => {
+    const rect: Point[] = [[0, 0], [20, 0], [20, 30], [0, 30]];
+    const sb = [
+      { edgeIndex: 0, setbackM: 5 },
+      { edgeIndex: 1, setbackM: 3 },
+      { edgeIndex: 2, setbackM: 2 },
+      { edgeIndex: 3, setbackM: 3 },
+    ];
+    expect(computeBuildableEnvelope(rect, sb).areaM2).toBeCloseTo(computeHalfPlaneEnvelope(rect, sb).areaM2, 6);
+    expect(computeBuildableEnvelope(rect, sb).areaM2).toBeCloseTo(14 * 23, 6);
+    const trap: Point[] = [[0, 0], [30, 0], [24, 20], [6, 20]];
+    const sb2 = uniform(3, 4);
+    expect(Math.abs(computeBuildableEnvelope(trap, sb2).areaM2 - computeHalfPlaneEnvelope(trap, sb2).areaM2)).toBeLessThanOrEqual(0.01);
+  });
+
+  it('L-parsel d=3: analitik alan (iç köşede çeyrek daire)', () => {
+    // Çekme sonrası keskin L: x 3..17,y 3..7 (14*4=56) + x 3..7,y 7..17 (4*10=40) = 96 (yarı-düzlem sonucu).
+    // Gerçek zarfta içbükey köşe (10,10) etrafında r=3 daire kesilir; [7,10]x[7,10] karesi (9 m2)
+    // çeyrek daire (9π/4) hariç zarfa geri eklenir: exact = 96 + 9 - 9π/4.
+    const L: Point[] = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
+    const exact = 96 + 9 - (9 * Math.PI) / 4;
+    const r = computeBuildableEnvelope(L, uniform(3, 6));
+    expect(r.areaM2).toBeGreaterThanOrEqual(exact - 0.01);
+    expect(r.areaM2).toBeLessThanOrEqual(exact);
+    expect(r.areaM2).toBeGreaterThan(computeHalfPlaneEnvelope(L, uniform(3, 6)).areaM2);
+    expect(r.parts.length).toBe(1);
+  });
+
+  it('dar boyunlu halter parsel iki parçaya bölünür', () => {
+    const dumbbell: Point[] = [
+      [0, 0], [10, 0], [10, 4], [14, 4], [14, 0], [24, 0],
+      [24, 10], [14, 10], [14, 6], [10, 6], [10, 10], [0, 10],
+    ];
+    const r = computeBuildableEnvelope(dumbbell, uniform(2.5, 12));
+    expect(r.parts.length).toBe(2);
+    const sum = r.parts.reduce((s, p) => s + polygonArea(p), 0);
+    expect(r.areaM2).toBeCloseTo(sum, 6);
+    expect(r.areaM2).toBeGreaterThan(50);
+    expect(r.areaM2).toBeLessThan(51); // boyun köşelerindeki daire kavisleri kareyi hafif şişirir
+    expect(polygonArea(r.polygon)).toBeCloseTo(Math.max(...r.parts.map((p) => polygonArea(p))), 9);
+  });
+
+  it('çöken zarf: parts boş, alan 0', () => {
+    const sq: Point[] = [[0, 0], [4, 0], [4, 4], [0, 4]];
+    const r = computeBuildableEnvelope(sq, uniform(3, 4));
+    expect(r.parts).toEqual([]);
+    expect(r.polygon).toEqual([]);
+    expect(r.areaM2).toBe(0);
+    expect(r.audit[0]?.status).toBe('fail');
   });
 });

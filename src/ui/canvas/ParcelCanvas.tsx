@@ -83,10 +83,16 @@ export default function ParcelCanvas({
     };
   }, [parsed]);
 
-  const envelopeScreen = useMemo(
-    () => (geo && report ? toScreen(report.buildableEnvelopePolygon, geo.bbox) : []),
-    [geo, report],
-  );
+  const envelopeScreens = useMemo(() => {
+    if (!geo || !report) return [];
+    const parts =
+      report.buildableEnvelopeParts.length > 0
+        ? report.buildableEnvelopeParts
+        : report.buildableEnvelopePolygon.length >= 3
+          ? [report.buildableEnvelopePolygon]
+          : [];
+    return parts.map((part) => toScreen(part, geo.bbox));
+  }, [geo, report]);
 
   const fit = useMemo<ViewBox>(
     () => (geo ? fitViewBox({ minX: 0, minY: 0, maxX: geo.bbox.maxX - geo.bbox.minX, maxY: geo.bbox.maxY - geo.bbox.minY }, PAD) : { x: 0, y: 0, w: 1, h: 1 }),
@@ -174,7 +180,7 @@ export default function ParcelCanvas({
   const fsPx = clamp(size.w * 0.013, 10, 13);
   const fs = u(fsPx);
   const showConcave = report ? !report.parcelIsConvex : geo.concave.length > 0;
-  const envelopeEmpty = report !== null && (report.buildableEnvelopeAreaM2 <= 0 || report.buildableEnvelopePolygon.length < 3);
+  const envelopeEmpty = report !== null && (report.buildableEnvelopeAreaM2 <= 0 || envelopeScreens.every((part) => part.length < 3));
   const showEnvelope = report !== null && !envelopeEmpty;
 
   const scaleLen = niceScaleLength(visibleW);
@@ -235,16 +241,18 @@ export default function ParcelCanvas({
 
         <polygon points={pts(geo.screen)} fill="#FFFFFF" stroke="none" />
 
-        {showEnvelope && (
-          <polygon
-            points={pts(envelopeScreen)}
-            fill={`url(#${hatchId})`}
-            stroke={INK}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-            strokeLinejoin="miter"
-          />
-        )}
+        {showEnvelope &&
+          envelopeScreens.map((part, k) => (
+            <polygon
+              key={`env${k}`}
+              points={pts(part)}
+              fill={`url(#${hatchId})`}
+              stroke={INK}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="miter"
+            />
+          ))}
 
         {/* Kenar çizgileri */}
         {geo.screen.map((a, i) => {
@@ -292,9 +300,10 @@ export default function ParcelCanvas({
                 key={`cv${i}`}
                 cx={p[0]}
                 cy={p[1]}
-                r={u(6)}
+                r={u(3.5)}
                 fill={WARN}
                 fillOpacity={0.25}
+                opacity={0.7}
                 stroke={WARN}
                 strokeWidth={1.5}
                 vectorEffect="non-scaling-stroke"
@@ -412,13 +421,6 @@ export default function ParcelCanvas({
         <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-fail bg-paper px-4 py-3 text-center font-mono">
           <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-fail">YAPILAŞMA ZARFI OLUŞMADI</div>
           <div className="mt-1 text-[11px] text-ink-2">çekmeler parseli tamamen tüketiyor</div>
-        </div>
-      )}
-
-      {report && !report.parcelIsConvex && (
-        <div className="pointer-events-none absolute bottom-[52px] left-1/2 max-w-[calc(100%-24px)] -translate-x-1/2 border border-warn bg-paper px-2.5 py-1.5 text-center text-[11px] leading-snug text-ink">
-          <span className="font-bold uppercase text-warn">⚠ KONKAV PARSEL</span>
-          {' — zarf olması gerekenden dar hesaplanmış olabilir; elle kontrol edin'}
         </div>
       )}
     </div>

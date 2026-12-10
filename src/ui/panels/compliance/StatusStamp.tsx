@@ -32,7 +32,7 @@ export default function StatusStamp({ report }: Props) {
         </div>
       </div>
       {!report.parcelIsConvex && (
-        <div className="mt-2 border-l-[3px] border-warn bg-transparent px-2 py-1 font-mono text-[11px] text-warn">
+        <div className="mt-2 px-2 py-1 font-mono text-[11px] text-ink-2">
           {CONCAVE_NOTE}
         </div>
       )}

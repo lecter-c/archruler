@@ -42,11 +42,11 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
             ruleId: 'geometry.convexity',
             clause: 'PAİY Md. 23',
             description:
-              'Parsel konkav (içbükey): kenar bazlı yarı-düzlem kesişimi yapılaşma zarfını olması gerekenden dar hesaplayabilir; zarfı elle kontrol edin',
+              'Parsel konkav (içbükey): zarf kenar bazlı boolean fark yöntemiyle hesaplandı; içbükey köşelerde dairesel güvenlik bölgesi uygulandı',
             formula: `konkav köşe sayısı = ${concaveCount}`,
             result: concaveCount,
             unit: 'adet',
-            status: 'warning',
+            status: 'pass',
             overrideApplied: false,
           },
         ];
@@ -55,7 +55,8 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     ...setbacks.audit,
     ...height.audit,
     ...convexityAudit,
-    ...envelope.audit, ...taks.audit,
+    ...envelope.audit,
+    ...taks.audit,
     ...ex.audit,
   ];
 
@@ -68,6 +69,8 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     },
     edgeSetbacksM: setbacks.edgeSetbacks.map((e) => ({ ...e, setbackM: round2(e.setbackM) })),
     buildableEnvelopePolygon: envelope.polygon.map((p) => [round2(p[0]), round2(p[1])]),
+    envelopeMethod: envelope.method,
+    buildableEnvelopeParts: envelope.parts.map((part) => part.map((p) => [round2(p[0]), round2(p[1])])),
     buildableEnvelopeAreaM2: round2(envelope.areaM2),
     maxTaksAreaM2: taks.maxTaksAreaM2 === null ? null : round2(taks.maxTaksAreaM2),
     plannedFootprintM2: round2(program.plannedFootprintM2),

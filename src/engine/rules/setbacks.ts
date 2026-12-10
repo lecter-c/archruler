@@ -9,6 +9,8 @@ export interface EdgeSetback {
   edgeIndex: number;
   role: EdgeRole;
   setbackM: number;
+  source: 'custom' | 'specified' | 'default' | 'adjacent';
+  overrideApplied: boolean;
 }
 
 export interface SetbackResult {
@@ -73,7 +75,7 @@ export function computeSetbacks(
   for (const edge of sorted) {
     const idx = edge.edgeIndex;
     if (edge.role === 'adjacent_wall') {
-      edgeSetbacks.push({ edgeIndex: idx, role: edge.role, setbackM: 0 });
+      edgeSetbacks.push({ edgeIndex: idx, role: edge.role, setbackM: 0, source: 'adjacent', overrideApplied: false });
       audit.push({
         ruleId: `setback.adjacent.edge-${idx}`,
         clause: CLAUSE,
@@ -106,7 +108,7 @@ export function computeSetbacks(
       formula = `${base.value} + 0 = ${round2(total)}`;
     }
 
-    edgeSetbacks.push({ edgeIndex: idx, role: edge.role, setbackM: total });
+    edgeSetbacks.push({ edgeIndex: idx, role: edge.role, setbackM: total, source: base.source, overrideApplied });
     audit.push({
       ruleId: `setback.${cat}.edge-${idx}`,
       clause: CLAUSE,

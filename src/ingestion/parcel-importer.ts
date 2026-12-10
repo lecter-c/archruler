@@ -15,7 +15,7 @@ export class ParcelImportError extends Error {
   }
 }
 
-const CONCAVE_WARNING = 'Parsel konkav: yapılaşma zarfı olması gerekenden dar hesaplanabilir';
+const CONCAVE_WARNING = 'Parsel konkav: zarf boolean fark yöntemiyle hesaplanır; içbükey köşeleri kontrol edin';
 
 // ---------------------------------------------------------------------------
 // Anahtar normalizasyonu

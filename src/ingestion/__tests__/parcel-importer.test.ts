@@ -189,7 +189,7 @@ describe('importParcelFile — GeoJSON', () => {
     const lngRing = ring.map(([x, y]): [number, number] => [32.854 + x * 0.00001, 39.92 + y * 0.00001]);
     const r = importParcelFile('p.geojson', JSON.stringify(feature(lngRing)));
     expect(r.isConcave).toBe(true);
-    expect(r.warnings).toContain('Parsel konkav: yapılaşma zarfı olması gerekenden dar hesaplanabilir');
+    expect(r.warnings).toContain('Parsel konkav: zarf boolean fark yöntemiyle hesaplanır; içbükey köşeleri kontrol edin');
   });
 
   it('crs EPSG:5254 + 6 haneli koordinatlar → metric_xy', () => {

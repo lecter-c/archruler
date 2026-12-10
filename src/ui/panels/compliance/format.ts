@@ -44,7 +44,7 @@ export function statusCounts(report: ComplianceReport): { fail: number; warn: nu
   return { fail, warn, total: report.auditTrail.length };
 }
 
-export const CONCAVE_NOTE = '⚠ Konkav parsel — zarfı elle kontrol edin';
+export const CONCAVE_NOTE = 'Konkav parsel — zarf boolean fark yöntemiyle hesaplandı';
 
 /** "198,00 / 204,00 m²" */
 export function fmtM2Pair(used: number | null, max: number): string {
