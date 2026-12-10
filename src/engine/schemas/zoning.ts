@@ -37,6 +37,9 @@ export const RegulationOverridesSchema = z.object({
   shelterCommercialM2PerPerson: z.number().min(0).default(D.shelterCommercialM2PerPerson),
   shelterM2PerPerson: z.number().min(0).default(D.shelterM2PerPerson),
   shelterMinAreaM2: z.number().min(0).default(D.shelterMinAreaM2),
+  minParkingPerResidentialUnit: z.number().nonnegative().nullable().default(D.minParkingPerResidentialUnit),
+  minResidentialUnitGrossM2: z.number().positive().nullable().default(D.minResidentialUnitGrossM2),
+  minResidentialUnitGrossSeverity: z.enum(['fail', 'warning']).default(D.minResidentialUnitGrossSeverity),
   sourceNote: z.string().optional(),
 });
 export type RegulationOverrides = z.infer<typeof RegulationOverridesSchema>;

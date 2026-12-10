@@ -29,6 +29,10 @@ export const PAIY_DEFAULTS = {
   shelterCommercialM2PerPerson: 20,
   shelterM2PerPerson: 1,
   shelterMinAreaM2: 9,
+  /** Yerel plan notu kısıtları; null = kısıt yok. */
+  minParkingPerResidentialUnit: null,
+  minResidentialUnitGrossM2: null,
+  minResidentialUnitGrossSeverity: 'fail',
   /** Float gürültüsü için karşılaştırma toleransı (mevzuat değil, sayısal sabit). */
   comparisonEpsilon: 1e-9,
 } as const;

@@ -10,6 +10,7 @@ import { computeHeight } from './height';
 import { computeTaksKaks } from './taks-kaks';
 import { computeExemption30 } from './exemption-30';
 import { computeAuxiliary } from './auxiliary';
+import { computePlanNotes } from './plan-notes';
 
 export interface EvaluateInput {
   parcel: ParcelInput;
@@ -62,6 +63,7 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     ...taks.audit,
     ...ex.audit,
     ...aux.audit,
+    ...computePlanNotes({ zoning, program }),
   ];
 
   return ComplianceReportSchema.parse({

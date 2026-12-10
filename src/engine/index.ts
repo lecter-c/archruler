@@ -17,3 +17,11 @@ export { computeHeight, type HeightInput } from './rules/height';
 export { concaveVertexCount, isConvexPolygon } from './rules/geometry';
 export { rectParcel, zoningOf, programOf, STD_ROLES, type Roles } from './presets/builders';
 export { SCENARIO_PRESETS, type ScenarioPreset } from './presets/scenarios';
+export {
+  MUNICIPALITY_PRESETS,
+  MunicipalityPresetSchema,
+  TEYIT_UYARISI,
+  applyMunicipalityPreset,
+  type MunicipalityPreset,
+} from './presets/municipality-presets';
+export { computePlanNotes, type PlanNotesInput } from './rules/plan-notes';
