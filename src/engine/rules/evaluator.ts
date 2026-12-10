@@ -70,6 +70,7 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     buildableEnvelopePolygon: envelope.polygon.map((p) => [round2(p[0]), round2(p[1])]),
     buildableEnvelopeAreaM2: round2(envelope.areaM2),
     maxTaksAreaM2: taks.maxTaksAreaM2 === null ? null : round2(taks.maxTaksAreaM2),
+    plannedFootprintM2: round2(program.plannedFootprintM2),
     effectiveMaxFootprintM2: round2(taks.effectiveMaxFootprintM2),
     maxEmsalAreaM2: round2(taks.maxEmsalAreaM2),
     exemption30CapM2: round2(ex.exemption30CapM2),

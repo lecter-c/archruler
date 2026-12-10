@@ -66,3 +66,10 @@ describe('SCENARIO_PRESETS', () => {
     expect(r.effectiveMaxFootprintM2).toBe(r.buildableEnvelopeAreaM2);
   });
 });
+
+describe('rapor plannedFootprintM2', () => {
+  it('standard-4 raporu preset programındaki planlanan taban alanını taşır', () => {
+    const p = byId('standard-4');
+    expect(evalPreset('standard-4').plannedFootprintM2).toBe(p.input.program.plannedFootprintM2);
+  });
+});

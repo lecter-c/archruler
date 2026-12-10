@@ -22,3 +22,56 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/* Teknik mühür (sağ panel + föy) */
+.stamp-box {
+  border-style: solid;
+  border-width: 2px;
+  padding: 3px;
+}
+.stamp-inner {
+  border-style: solid;
+  border-width: 1px;
+  padding: 12px 10px;
+  text-align: center;
+}
+
+/* A4 föy */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html, body, #root { height: auto; }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-sheet {
+    font-size: 9.5pt;
+    color: #000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-sheet table { border-collapse: collapse; width: 100%; }
+  .print-sheet thead { display: table-header-group; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet th, .print-sheet td {
+    border: 1px solid #111;
+    padding: 1.2mm 1.6mm;
+    text-align: left;
+    vertical-align: top;
+    font-weight: normal;
+  }
+  .print-sheet th {
+    font-size: 8pt;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .print-sheet .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .print-sheet .pafta { height: 95mm; border: 1px solid #111; break-inside: avoid; }
+  .print-sheet .avoid-break { break-inside: avoid; }
+}

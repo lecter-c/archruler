@@ -22,6 +22,7 @@ export const ComplianceReportSchema = z.object({
   buildableEnvelopePolygon: z.array(z.tuple([z.number(), z.number()])),
   buildableEnvelopeAreaM2: z.number(),
   maxTaksAreaM2: z.number().nullable(),
+  plannedFootprintM2: z.number(),
   effectiveMaxFootprintM2: z.number(),
   maxEmsalAreaM2: z.number(),
   exemption30CapM2: z.number(),

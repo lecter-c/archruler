@@ -6,16 +6,18 @@ interface SectionProps {
   children: ReactNode;
   collapsible?: boolean;
   defaultOpen?: boolean;
+  badge?: ReactNode;
 }
 
 /** Pafta antedi tarzı bölüm: mono kod + büyük harf başlık, altında 1px çizgi. */
-export default function Section({ code, title, children, collapsible = false, defaultOpen = true }: SectionProps) {
+export default function Section({ code, title, children, collapsible = false, defaultOpen = true, badge }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const header = (
     <>
       <span className="font-mono text-[10px] tabular-nums text-ink-2">{code}</span>
       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">{title}</span>
-      {collapsible && <span className="ml-auto font-mono text-[11px] text-ink">{open ? '−' : '+'}</span>}
+      {badge}
+      {collapsible &&<span className="ml-auto font-mono text-[11px] text-ink">{open ? '−' : '+'}</span>}
     </>
   );
   return (

@@ -42,8 +42,19 @@ interface Props {
 }
 
 export default function OverrideSection({ zoning, dispatch }: Props) {
+  const activeCount = DEFS.filter((d) => (zoning.overrides?.[d.key] ?? PAIY_DEFAULTS[d.key]) !== PAIY_DEFAULTS[d.key]).length;
   return (
-    <Section code="03" title="Plan Notu Override" collapsible defaultOpen={false}>
+    <Section
+      code="03"
+      title="Plan Notu Override"
+      collapsible
+      defaultOpen={false}
+      badge={activeCount > 0 ? (
+        <span className="bg-ink px-1.5 py-px font-mono text-[9px] uppercase tracking-[0.1em] text-paper">
+          {activeCount} OVERRIDE
+        </span>
+      ) : null}
+    >
       {DEFS.map((d) => {
         const def = PAIY_DEFAULTS[d.key];
         const current = zoning.overrides?.[d.key] ?? def;
