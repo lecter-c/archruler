@@ -1,0 +1,27 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ilAd": "Ankara",
+        "ilceAd": "Çankaya",
+        "mahalleAd": "Kızılay",
+        "adaNo": "1234",
+        "parselNo": "5",
+        "alan": "601,35 m2",
+        "nitelik": "Arsa"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [32.854000, 39.920000],
+          [32.854234, 39.920000],
+          [32.854234, 39.920270],
+          [32.854000, 39.920270],
+          [32.854000, 39.920000]
+        ]]
+      }
+    }
+  ]
+}

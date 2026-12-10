@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <Placemark>
+      <name>1234/5</name>
+      <ExtendedData>
+        <Data name="İl"><value>Ankara</value></Data>
+        <Data name="İlçe"><value>Çankaya</value></Data>
+        <Data name="Mahalle"><value><![CDATA[Kızılay]]></value></Data>
+        <Data name="Ada"><value>1234</value></Data>
+        <Data name="Parsel"><value>5</value></Data>
+        <Data name="Alan"><value>601,35</value></Data>
+      </ExtendedData>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>
+              32.854000,39.920000,0 32.854234,39.920000,0 32.854234,39.920270,0 32.854000,39.920270,0 32.854000,39.920000,0
+            </coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>
