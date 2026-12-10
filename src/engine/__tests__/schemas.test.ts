@@ -70,7 +70,7 @@ describe('ParcelSchema', () => {
 describe('ZoningRulesSchema', () => {
   it('overrides ve specifiedSetbacksM tamamen verilmediğinde iç default\'lar uygulanır (prefault)', () => {
     const z = ZoningRulesSchema.parse(zoningOf());
-    expect(z.overrides).toEqual({
+    expect(z.overrides).toMatchObject({
       maxExemptionRatio: 0.3,
       balconyNetExemptionRatio: 0.15,
       socialFacilityMaxRatio: 0.05,

@@ -5,10 +5,19 @@ import NumberField from '../../components/NumberField';
 interface Props {
   units: readonly UnitProgramInput[];
   dispatch: Dispatch<StudioAction>;
+  /** İmar kullanımından türeyen varsayılan bölüm kullanımı (usage tanımsızsa soluk gösterilir). */
+  defaultUsage?: UnitUsage;
 }
+
+type UnitUsage = 'konut' | 'ticaret';
+const USAGE_OPTIONS: readonly { value: UnitUsage; label: string }[] = [
+  { value: 'konut', label: 'KONUT' },
+  { value: 'ticaret', label: 'TİCARET' },
+];
 
 const ROW1 = 'grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)_minmax(0,1fr)_18px] items-center gap-1';
 const ROW2 = 'mt-1 grid grid-cols-2 items-center gap-1';
+const ROW3 = 'mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-1';
 
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -19,7 +28,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export default function UnitsTable({ units, dispatch }: Props) {
+export default function UnitsTable({ units, dispatch, defaultUsage = 'konut' }: Props) {
   const update = (index: number, patch: Partial<UnitProgramInput>) =>
     dispatch({ type: 'updateUnit', index, patch });
 
@@ -63,6 +72,36 @@ export default function UnitsTable({ units, dispatch }: Props) {
             </Labeled>
             <Labeled label="GÖMME">
               <NumberField label="Gömme balkon" value={u.recessedBalconyM2} emptyValue={undefined} onChange={(v) => update(i, { recessedBalconyM2: v ?? 0 })} min={0} />
+            </Labeled>
+          </div>
+          <div className={ROW3}>
+            <Labeled label="ODA">
+              <NumberField label="Oda sayısı" value={u.roomCount} emptyValue={undefined} onChange={(v) => update(i, { roomCount: v ?? undefined })} min={1} />
+            </Labeled>
+            <Labeled label="KULLANIM">
+              <div role="group" aria-label="Kullanım" className="grid grid-cols-2 border border-ink">
+                {USAGE_OPTIONS.map((opt, k) => {
+                  const explicit = u.usage === opt.value;
+                  const derived = u.usage === undefined && defaultUsage === opt.value;
+                  const cls = explicit
+                    ? 'bg-ink text-paper'
+                    : derived
+                      ? 'bg-paper text-ink-2 opacity-60'
+                      : 'bg-paper text-ink hover:bg-ink hover:text-paper';
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={explicit}
+                      title={derived ? 'İmar kullanımından türetildi' : undefined}
+                      onClick={() => update(i, { usage: explicit ? undefined : opt.value })}
+                      className={`cursor-pointer border-0 px-0.5 py-1 font-mono text-[9px] tracking-[0.04em] ${k > 0 ? 'border-l border-ink' : ''} ${cls}`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </Labeled>
           </div>
         </div>

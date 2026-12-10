@@ -7,6 +7,8 @@ export const UnitProgramSchema = z.object({
   grossEmsalAreaM2: z.number().min(0),
   openCantileverBalconyM2: z.number().min(0).default(0),
   recessedBalconyM2: z.number().min(0).default(0),
+  roomCount: z.number().int().min(1).optional(),
+  usage: z.enum(['konut', 'ticaret']).optional(),
 });
 export type UnitProgram = z.infer<typeof UnitProgramSchema>;
 

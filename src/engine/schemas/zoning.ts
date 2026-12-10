@@ -19,6 +19,24 @@ export const RegulationOverridesSchema = z.object({
   defaultRearSetbackM: z.number().min(0).default(D.defaultRearSetbackM),
   allowRoofDuplex: z.boolean().default(D.allowRoofDuplex),
   maxCantileverDepthM: z.number().min(0).default(D.maxCantileverDepthM),
+  parkingBandUpperLimitsM2: z
+    .array(z.number().min(0))
+    .length(3)
+    .default([...D.parkingBandUpperLimitsM2]),
+  parkingCarsPerUnitByBand: z
+    .array(z.number().min(0))
+    .length(4)
+    .default([...D.parkingCarsPerUnitByBand]),
+  parkingCommercialM2PerCar: z.number().min(0).default(D.parkingCommercialM2PerCar),
+  parkingAreaPerCarM2: z.number().min(0).default(D.parkingAreaPerCarM2),
+  shelterResidentialUnitThreshold: z.number().min(0).default(D.shelterResidentialUnitThreshold),
+  shelterNonResidentialEmsalThresholdM2: z.number().min(0).default(D.shelterNonResidentialEmsalThresholdM2),
+  shelterPersons1Room: z.number().min(0).default(D.shelterPersons1Room),
+  shelterPersons2Room: z.number().min(0).default(D.shelterPersons2Room),
+  shelterPersonsDefault: z.number().min(0).default(D.shelterPersonsDefault),
+  shelterCommercialM2PerPerson: z.number().min(0).default(D.shelterCommercialM2PerPerson),
+  shelterM2PerPerson: z.number().min(0).default(D.shelterM2PerPerson),
+  shelterMinAreaM2: z.number().min(0).default(D.shelterMinAreaM2),
   sourceNote: z.string().optional(),
 });
 export type RegulationOverrides = z.infer<typeof RegulationOverridesSchema>;

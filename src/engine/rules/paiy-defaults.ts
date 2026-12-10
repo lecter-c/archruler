@@ -15,6 +15,20 @@ export const PAIY_DEFAULTS = {
   allowRoofDuplex: true,
   maxCantileverDepthM: 1.5,
   floorThresholdForExtraSetback: 4,
+  /** Otopark Yön. Ek-1: konut bölümü brüt alan dilim üst sınırları (m², üst sınır hariç). */
+  parkingBandUpperLimitsM2: [80, 120, 180],
+  /** Dilim başına araç katsayısı (dilim sayısı = üst sınır sayısı + 1). */
+  parkingCarsPerUnitByBand: [1 / 3, 1 / 2, 1, 2],
+  parkingCommercialM2PerCar: 40,
+  parkingAreaPerCarM2: 20,
+  shelterResidentialUnitThreshold: 10,
+  shelterNonResidentialEmsalThresholdM2: 1500,
+  shelterPersons1Room: 2,
+  shelterPersons2Room: 3,
+  shelterPersonsDefault: 4,
+  shelterCommercialM2PerPerson: 20,
+  shelterM2PerPerson: 1,
+  shelterMinAreaM2: 9,
   /** Float gürültüsü için karşılaştırma toleransı (mevzuat değil, sayısal sabit). */
   comparisonEpsilon: 1e-9,
 } as const;

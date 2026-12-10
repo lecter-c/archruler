@@ -9,6 +9,7 @@ import { computeBuildableEnvelope, concaveVertexCount, toLocalMetric } from './g
 import { computeHeight } from './height';
 import { computeTaksKaks } from './taks-kaks';
 import { computeExemption30 } from './exemption-30';
+import { computeAuxiliary } from './auxiliary';
 
 export interface EvaluateInput {
   parcel: ParcelInput;
@@ -31,6 +32,8 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     plannedFootprintM2: program.plannedFootprintM2,
   });
   const ex = computeExemption30({ maxEmsalAreaM2: taks.maxEmsalAreaM2, zoning, program });
+
+  const aux = computeAuxiliary({ zoning, program, emsalConsumedM2: ex.totalEmsalConsumedM2 });
 
   const height = computeHeight({ zoning, program });
   const concaveCount = concaveVertexCount(local);
@@ -58,6 +61,7 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     ...envelope.audit,
     ...taks.audit,
     ...ex.audit,
+    ...aux.audit,
   ];
 
   return ComplianceReportSchema.parse({
@@ -86,6 +90,23 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     nonPoolExemptTotalM2: round2(ex.nonPoolExemptTotalM2),
     totalEmsalConsumedM2: round2(ex.totalEmsalConsumedM2),
     remainingEmsalM2: round2(ex.remainingEmsalM2),
+    parking: {
+      requiredCars: aux.parking.requiredCars,
+      requiredAreaM2: round2(aux.parking.requiredAreaM2),
+      providedAreaM2: round2(aux.parking.providedAreaM2),
+      status: aux.parking.status,
+    },
+    shelter: {
+      required: aux.shelter.required,
+      basis: aux.shelter.basis,
+      unitCount: aux.shelter.unitCount,
+      emsalM2: round2(aux.shelter.emsalM2),
+      threshold: aux.shelter.threshold,
+      persons: aux.shelter.persons,
+      requiredAreaM2: round2(aux.shelter.requiredAreaM2),
+      providedAreaM2: round2(aux.shelter.providedAreaM2),
+      status: aux.shelter.status,
+    },
     parcelIsConvex: concaveCount === 0,
     isCompliant: !auditTrail.some((s) => s.status === 'fail'),
     paiyVersion: `${PAIY_VERSION.abbreviation} ${PAIY_VERSION.engineRuleSetVersion}`,

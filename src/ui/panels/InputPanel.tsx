@@ -16,7 +16,7 @@ export default function InputPanel({ state, dispatch }: InputPanelProps) {
       <ParcelSection parcel={state.parcel} dispatch={dispatch} />
       <ZoningSection zoning={state.zoning} dispatch={dispatch} />
       <OverrideSection zoning={state.zoning} dispatch={dispatch} />
-      <ProgramSection program={state.program} dispatch={dispatch} />
+      <ProgramSection program={state.program} dispatch={dispatch} zoningUsage={state.zoning.usage} />
     </aside>
   );
 }

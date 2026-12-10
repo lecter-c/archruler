@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react';
-import type { BuildingProgramInput } from '../../../engine';
+import type { BuildingProgramInput, ZoningRulesInput } from '../../../engine';
 import type { StudioAction } from '../../state/studio-reducer';
 import Section from '../../components/Section';
 import Row from '../../components/Row';
@@ -9,6 +9,8 @@ import UnitsTable from './UnitsTable';
 interface Props {
   program: BuildingProgramInput;
   dispatch: Dispatch<StudioAction>;
+  /** İmar kullanımı; bölüm kullanımının varsayılanını türetmek için. */
+  zoningUsage: ZoningRulesInput['usage'];
 }
 
 const POOL: [string, string][] = [
@@ -38,7 +40,7 @@ function groupValue(group: object | undefined, key: string): number {
   return v ?? 0;
 }
 
-export default function ProgramSection({ program, dispatch }: Props) {
+export default function ProgramSection({ program, dispatch, zoningUsage }: Props) {
   const set = (patch: Partial<BuildingProgramInput>) => dispatch({ type: 'setProgram', patch });
 
   return (
@@ -75,7 +77,11 @@ export default function ProgramSection({ program, dispatch }: Props) {
       </Row>
 
       <SubHead>Bağımsız bölümler</SubHead>
-      <UnitsTable units={program.units} dispatch={dispatch} />
+      <UnitsTable
+        units={program.units}
+        dispatch={dispatch}
+        defaultUsage={zoningUsage === 'konut' || zoningUsage === 'ticaret_konut' ? 'konut' : 'ticaret'}
+      />
 
       <SubHead>%30 Havuz (emsal harici)</SubHead>
       {POOL.map(([key, label]) => (
