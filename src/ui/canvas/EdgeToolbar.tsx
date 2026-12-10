@@ -1,0 +1,94 @@
+import type { Dispatch } from 'react';
+import type { EdgeRole } from '../../engine';
+import NumberField from '../components/NumberField';
+import type { StudioAction } from '../state/studio-reducer';
+
+interface EdgeToolbarProps {
+  edgeIndex: number;
+  lengthM: number;
+  role: EdgeRole;
+  customSetbackM: number | undefined;
+  dispatch: Dispatch<StudioAction>;
+  onClose: () => void;
+}
+
+const ROLES: { role: EdgeRole; label: string }[] = [
+  { role: 'front_road', label: 'Ön Yol' },
+  { role: 'side_neighbor', label: 'Yan Komşu' },
+  { role: 'rear_neighbor', label: 'Arka Komşu' },
+  { role: 'adjacent_wall', label: 'Bitişik Duvar' },
+];
+
+export default function EdgeToolbar({
+  edgeIndex,
+  lengthM,
+  role,
+  customSetbackM,
+  dispatch,
+  onClose,
+}: EdgeToolbarProps) {
+  const adjacent = role === 'adjacent_wall';
+  return (
+    <div
+      className="absolute left-1/2 top-3 z-10 -translate-x-1/2 border border-ink bg-paper"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center justify-between border-b border-hair px-2 py-1">
+        <span className="font-mono text-[11px] tracking-[0.08em] tabular-nums text-ink">
+          KENAR {edgeIndex + 1} · {lengthM.toFixed(2)} m
+        </span>
+        <button
+          type="button"
+          aria-label="Kapat"
+          onClick={onClose}
+          className="ml-4 h-5 w-5 border border-ink font-mono text-[12px] leading-none text-ink hover:bg-ink hover:text-paper"
+        >
+          ×
+        </button>
+      </div>
+      <div className="flex">
+        {ROLES.map((r, i) => (
+          <button
+            key={r.role}
+            type="button"
+            onClick={() => dispatch({ type: 'setEdgeRole', edgeIndex, role: r.role })}
+            className={`border-ink px-2 py-1 font-sans text-[11px] ${i > 0 ? 'border-l' : ''} ${
+              role === r.role ? 'bg-ink text-paper' : 'bg-paper text-ink hover:bg-ink hover:text-paper'
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 border-t border-hair px-2 py-1">
+        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-2">Özel çekme</span>
+        {adjacent ? (
+          <span className="w-24 border border-hair px-1.5 py-1 text-right font-mono text-[11px] text-ink-2">
+            0 m — bitişik
+          </span>
+        ) : (
+          <NumberField
+            key={edgeIndex}
+            value={customSetbackM}
+            emptyValue={undefined}
+            min={0}
+            unit="m"
+            label="Özel çekme (m)"
+            width="w-24"
+            onChange={(v) =>
+              dispatch({ type: 'setEdgeCustomSetback', edgeIndex, value: v === null ? undefined : v })
+            }
+          />
+        )}
+        <button
+          type="button"
+          disabled={adjacent || customSetbackM === undefined}
+          onClick={() => dispatch({ type: 'setEdgeCustomSetback', edgeIndex, value: undefined })}
+          className="border border-ink px-2 py-1 font-mono text-[10px] tracking-[0.08em] text-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:border-hair disabled:text-ink-2 disabled:hover:bg-paper disabled:hover:text-ink-2"
+        >
+          VARSAYILAN
+        </button>
+      </div>
+    </div>
+  );
+}
