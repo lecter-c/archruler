@@ -1,0 +1,63 @@
+import { ParcelSchema, type ParcelInput } from '../schemas/parcel';
+import { ZoningRulesSchema, type ZoningRulesInput } from '../schemas/zoning';
+import { BuildingProgramSchema, type BuildingProgramInput } from '../schemas/program';
+import { ComplianceReportSchema, type AuditStep, type ComplianceReport } from '../schemas/report';
+import { PAIY_VERSION } from './paiy-defaults';
+import { round2 } from './round';
+import { computeSetbacks } from './setbacks';
+import { computeBuildableEnvelope, toLocalMetric } from './geometry';
+import { computeTaksKaks } from './taks-kaks';
+import { computeExemption30 } from './exemption-30';
+
+export interface EvaluateInput {
+  parcel: ParcelInput;
+  zoning: ZoningRulesInput;
+  program: BuildingProgramInput;
+}
+
+export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
+  const parcel = ParcelSchema.parse(input.parcel);
+  const zoning = ZoningRulesSchema.parse(input.zoning);
+  const program = BuildingProgramSchema.parse(input.program);
+
+  const setbacks = computeSetbacks(parcel, zoning, program.plannedFloors);
+  const local = toLocalMetric(parcel.polygonCoordinates, parcel.coordinateSystem);
+  const envelope = computeBuildableEnvelope(local, setbacks.edgeSetbacks);
+  const taks = computeTaksKaks({
+    parcel,
+    zoning,
+    buildableEnvelopeAreaM2: envelope.areaM2,
+    plannedFootprintM2: program.plannedFootprintM2,
+  });
+  const ex = computeExemption30({ maxEmsalAreaM2: taks.maxEmsalAreaM2, zoning, program });
+
+  const auditTrail: AuditStep[] = [...setbacks.audit, ...envelope.audit, ...taks.audit, ...ex.audit];
+
+  return ComplianceReportSchema.parse({
+    netParcelAreaM2: round2(taks.netAreaM2),
+    appliedSetbacksM: {
+      front: round2(setbacks.appliedSetbacksM.front),
+      side: round2(setbacks.appliedSetbacksM.side),
+      rear: round2(setbacks.appliedSetbacksM.rear),
+    },
+    edgeSetbacksM: setbacks.edgeSetbacks.map((e) => ({ ...e, setbackM: round2(e.setbackM) })),
+    buildableEnvelopePolygon: envelope.polygon.map((p) => [round2(p[0]), round2(p[1])]),
+    buildableEnvelopeAreaM2: round2(envelope.areaM2),
+    maxTaksAreaM2: taks.maxTaksAreaM2 === null ? null : round2(taks.maxTaksAreaM2),
+    effectiveMaxFootprintM2: round2(taks.effectiveMaxFootprintM2),
+    maxEmsalAreaM2: round2(taks.maxEmsalAreaM2),
+    exemption30CapM2: round2(ex.exemption30CapM2),
+    poolTotalM2: round2(ex.poolTotalM2),
+    usedExemption30M2: round2(ex.usedExemption30M2),
+    exemption30OverflowToEmsalM2: round2(ex.exemption30OverflowToEmsalM2),
+    balconyOverflowToEmsalM2: round2(ex.balconyOverflowToEmsalM2),
+    socialFacilityOverflowToEmsalM2: round2(ex.socialFacilityOverflowToEmsalM2),
+    recessedBalconyToEmsalM2: round2(ex.recessedBalconyToEmsalM2),
+    nonPoolExemptTotalM2: round2(ex.nonPoolExemptTotalM2),
+    totalEmsalConsumedM2: round2(ex.totalEmsalConsumedM2),
+    remainingEmsalM2: round2(ex.remainingEmsalM2),
+    isCompliant: !auditTrail.some((s) => s.status === 'fail'),
+    paiyVersion: `${PAIY_VERSION.abbreviation} ${PAIY_VERSION.engineRuleSetVersion}`,
+    auditTrail,
+  });
+}
