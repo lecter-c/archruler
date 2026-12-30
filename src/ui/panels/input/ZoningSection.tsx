@@ -17,6 +17,14 @@ const ORDERS: { id: BuildingOrder; label: string }[] = [
   { id: 'ikiz', label: 'İkiz' },
 ];
 
+const USAGES: { id: ZoningRulesInput['usage']; label: string }[] = [
+  { id: 'konut', label: 'Konut' },
+  { id: 'ticaret', label: 'Ticaret' },
+  { id: 'ticaret_konut', label: 'Ticaret+Konut' },
+  { id: 'turizm', label: 'Turizm' },
+  { id: 'sanayi', label: 'Sanayi' },
+];
+
 export default function ZoningSection({ zoning, dispatch }: Props) {
   const set = (patch: Partial<ZoningRulesInput>) => dispatch({ type: 'setZoning', patch });
   const sb = zoning.specifiedSetbacksM;
@@ -43,7 +51,21 @@ export default function ZoningSection({ zoning, dispatch }: Props) {
           );
         })}
       </div>
-      <Row label="TAKS (boş = yok)">
+      <Row label="Kullanım">
+        <select
+          aria-label="Kullanım"
+          value={zoning.usage}
+          onChange={(e) => set({ usage: e.target.value as ZoningRulesInput['usage'] })}
+          className="h-7 w-[110px] cursor-pointer border border-ink bg-white px-1 font-sans text-[12px] text-ink outline-none focus:border-b-2"
+        >
+          {USAGES.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="TAKS (boş = plan vermiyor)">
         <NumberField
           label="TAKS"
           value={zoning.taks}

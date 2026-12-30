@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { evaluateCompliance } from '../rules/evaluator';
 import { programOf, rectParcel, zoningOf } from './fixtures';
 
+const filled = { plannedFootprintM2: 50, units: [{ unitId: 'U1', floorNumber: 1, netAreaM2: 80, grossEmsalAreaM2: 100 }] };
 const find = (r: ReturnType<typeof evaluateCompliance>, id: string) => r.auditTrail.find((a) => a.ruleId === id);
 
 describe('Yençok kontrolü', () => {
@@ -9,7 +10,7 @@ describe('Yençok kontrolü', () => {
     const r = evaluateCompliance({
       parcel: rectParcel({ w: 20, d: 30 }),
       zoning: zoningOf({ maxFloors: 4, yencokM: 15.5 }),
-      program: programOf({ plannedFloors: 4, plannedHeightM: 15.0 }),
+      program: programOf({ plannedFloors: 4, plannedHeightM: 15.0, ...filled }),
     });
     const s = find(r, 'height.yencok');
     expect(s?.status).toBe('pass');
@@ -31,7 +32,7 @@ describe('Yençok kontrolü', () => {
     expect(r.isCompliant).toBe(false);
   });
 
-  it('biri eksikse adım yok', () => {
+  it('yükseklik yoksa uyarı adımı; yençok yoksa adım yok', () => {
     const a = evaluateCompliance({
       parcel: rectParcel({ w: 20, d: 30 }),
       zoning: zoningOf({ maxFloors: 4, yencokM: 12.5 }),
@@ -42,7 +43,7 @@ describe('Yençok kontrolü', () => {
       zoning: zoningOf({ maxFloors: 4, yencokM: null }),
       program: programOf({ plannedFloors: 4, plannedHeightM: 14 }),
     });
-    expect(find(a, 'height.yencok')).toBeUndefined();
+    expect(find(a, 'height.yencok')?.status).toBe('warning');
     expect(find(b, 'height.yencok')).toBeUndefined();
   });
 });
@@ -66,7 +67,7 @@ describe('Konkav parsel uyarısı', () => {
     const r = evaluateCompliance({
       parcel: lParcel(),
       zoning: zoningOf({ maxFloors: 4 }),
-      program: programOf({ plannedFloors: 4 }),
+      program: programOf({ plannedFloors: 4, ...filled }),
     });
     const s = find(r, 'geometry.convexity');
     expect(s?.status).toBe('pass');

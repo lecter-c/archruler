@@ -6,7 +6,9 @@ interface Props {
   units: readonly UnitProgramInput[];
   dispatch: Dispatch<StudioAction>;
   /** İmar kullanımından türeyen varsayılan bölüm kullanımı (usage tanımsızsa soluk gösterilir). */
-  defaultUsage?: UnitUsage;
+  defaultUsage?: UnitUsage | null;
+  /** defaultUsage null iken (turizm/sanayi) grup ipucunda gösterilen imar kullanımı. */
+  zoningLabel?: string | undefined;
 }
 
 type UnitUsage = 'konut' | 'ticaret';
@@ -28,7 +30,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export default function UnitsTable({ units, dispatch, defaultUsage = 'konut' }: Props) {
+export default function UnitsTable({ units, dispatch, defaultUsage = 'konut', zoningLabel }: Props) {
   const update = (index: number, patch: Partial<UnitProgramInput>) =>
     dispatch({ type: 'updateUnit', index, patch });
 
@@ -79,7 +81,11 @@ export default function UnitsTable({ units, dispatch, defaultUsage = 'konut' }: 
               <NumberField label="Oda sayısı" value={u.roomCount} emptyValue={undefined} onChange={(v) => update(i, { roomCount: v ?? undefined })} min={1} />
             </Labeled>
             <Labeled label="KULLANIM">
-              <div role="group" aria-label="Kullanım" className="grid grid-cols-2 border border-ink">
+              <div
+                role="group"
+                aria-label="Kullanım"
+                title={defaultUsage === null ? `Seçilmezse imar kullanımı geçerli: ${zoningLabel}` : undefined}
+                className="grid grid-cols-2 border border-ink">
                 {USAGE_OPTIONS.map((opt, k) => {
                   const explicit = u.usage === opt.value;
                   const derived = u.usage === undefined && defaultUsage === opt.value;

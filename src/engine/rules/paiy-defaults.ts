@@ -25,6 +25,14 @@ export const PAIY_DEFAULTS = {
   parkingAreaPerCarM2: 20,
   shelterResidentialUnitThreshold: 10,
   shelterNonResidentialEmsalThresholdM2: 1500,
+  shelterIndustrialEmsalThresholdM2: 2000,
+  /** Sığınak Yön. m.7/ç: toplam yatak bu sayıya kadar (dahil) muaf. */
+  shelterBedThreshold: 50,
+  /** Sığınak Yön. m.8: konaklamada kişi = yatak × 1.2. */
+  shelterPersonsPerBed: 1.2,
+  /** PAİY m.5/6: planda TAKS yoksa azami oranlar. */
+  maxTaksUnspecified: 0.4,
+  maxTaksUnspecifiedWithSetbacks: 0.6,
   shelterPersons1Room: 2,
   shelterPersons2Room: 3,
   shelterPersonsDefault: 4,
@@ -43,5 +51,5 @@ export const PAIY_VERSION = {
   regulation: 'Planlı Alanlar İmar Yönetmeliği',
   abbreviation: 'PAİY',
   officialGazette: 'RG 03.07.2017 / 30113',
-  engineRuleSetVersion: '1.0.0',
+  engineRuleSetVersion: '1.1.0',
 } as const;

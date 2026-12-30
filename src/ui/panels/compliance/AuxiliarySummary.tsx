@@ -6,8 +6,6 @@ interface Props {
   variant: 'panel' | 'print';
 }
 
-const nfInt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
-
 type Tone = 'pass' | 'warn' | 'fail';
 
 const TONE_TEXT: Record<Tone, string> = { pass: 'text-pass', warn: 'text-warn', fail: 'text-fail' };
@@ -31,17 +29,13 @@ interface Row {
   tone: Tone;
 }
 
-function exemptReason(shelter: ComplianceReport['shelter']): string {
-  return shelter.basis === 'residential_units'
-    ? `${shelter.unitCount} bağımsız bölüm < ${nfInt.format(shelter.threshold)}`
-    : `emsal ${fmtM2(shelter.emsalM2)} < ${nfInt.format(shelter.threshold)} m²`;
-}
-
 function rowsOf(report: ComplianceReport): Row[] {
   const { parking, shelter } = report;
-  const shelterRequired = shelter.required
-    ? `${shelter.persons} KİŞİ · GEREKLİ ${fmtM2(shelter.requiredAreaM2)}`
-    : `MUAF (${exemptReason(shelter)})`;
+  const shelterRequired = report.missingInputs.includes('Yatak sayısı')
+    ? 'YATAK SAYISI GİRİLMELİ'
+    : shelter.required
+      ? `${shelter.persons} KİŞİ · GEREKLİ ${fmtM2(shelter.requiredAreaM2)}`
+      : `MUAF (${shelter.reason})`;
   return [
     {
       key: 'parking',
@@ -55,7 +49,7 @@ function rowsOf(report: ComplianceReport): Row[] {
       label: 'SIĞINAK',
       required: shelterRequired,
       provided: shelter.required ? `SAĞLANAN ${fmtM2(shelter.providedAreaM2)}` : '',
-      tone: shelter.status === 'pass' ? 'pass' : 'fail',
+      tone: shelter.status === 'warning' ? 'warn' : shelter.status,
     },
   ];
 }

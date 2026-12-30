@@ -76,11 +76,28 @@ export default function ProgramSection({ program, dispatch, zoningUsage }: Props
         />
       </Row>
 
+      {zoningUsage === 'turizm' && (
+        <Row label="Yatak sayısı">
+          <NumberField
+            label="Yatak sayısı"
+            value={program.bedCount}
+            emptyValue={undefined}
+            onChange={(v) => set({ bedCount: v ?? undefined })}
+            unit="yatak"
+            min={1}
+            width="w-[110px]"
+          />
+        </Row>
+      )}
+
       <SubHead>Bağımsız bölümler</SubHead>
       <UnitsTable
         units={program.units}
         dispatch={dispatch}
-        defaultUsage={zoningUsage === 'konut' || zoningUsage === 'ticaret_konut' ? 'konut' : 'ticaret'}
+        defaultUsage={
+          zoningUsage === 'turizm' || zoningUsage === 'sanayi' ? null : zoningUsage === 'ticaret' ? 'ticaret' : 'konut'
+        }
+        zoningLabel={zoningUsage === 'turizm' ? 'Turizm' : zoningUsage === 'sanayi' ? 'Sanayi' : undefined}
       />
 
       <SubHead>%30 Havuz (emsal harici)</SubHead>

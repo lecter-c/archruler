@@ -8,13 +8,29 @@ export interface HeightInput {
   program: BuildingProgramInput;
 }
 
-/** Yençok (azami bina yüksekliği) kontrolü. Yençok veya planlanan yükseklik yoksa adım üretilmez. */
+/** Yençok (azami bina yüksekliği) kontrolü. Yençok yoksa adım üretilmez; yükseklik eksikse uyarı. */
 export function computeHeight(input: HeightInput): { audit: AuditStep[] } {
   const zoning = ZoningRulesSchema.parse(input.zoning);
   const program = BuildingProgramSchema.parse(input.program);
   const yencok = zoning.yencokM;
   const planned = program.plannedHeightM;
-  if (yencok === null || planned === undefined) return { audit: [] };
+  if (yencok === null) return { audit: [] };
+  if (planned === undefined) {
+    return {
+      audit: [
+        {
+          ruleId: 'height.yencok',
+          clause: 'PAİY Yençok (imar planı)',
+          description: 'Yençok kontrol edilemedi: planlanan yükseklik girilmedi',
+          formula: `planlanan yükseklik = ? (Yençok ${yencok})`,
+          result: 'kontrol edilemedi',
+          unit: 'm',
+          status: 'warning',
+          overrideApplied: false,
+        },
+      ],
+    };
+  }
 
   const over = planned > yencok + D.comparisonEpsilon;
   return {

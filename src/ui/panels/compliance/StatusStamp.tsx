@@ -5,6 +5,12 @@ interface Props {
   report: ComplianceReport | null;
 }
 
+const VERDICT = {
+  compliant: { color: 'text-pass border-pass', title: 'MEVZUATA UYGUN' },
+  violation: { color: 'text-fail border-fail', title: 'AYKIRILIK TESPİT EDİLDİ' },
+  incomplete: { color: 'text-warn border-warn', title: 'EKSİK VERİ — SONUÇ VERİLEMEZ' },
+} as const;
+
 /** Teknik mühür: çift çerçeve (dış 2px, 3px boşluk, iç 1px). */
 export default function StatusStamp({ report }: Props) {
   if (!report) {
@@ -17,15 +23,17 @@ export default function StatusStamp({ report }: Props) {
     );
   }
   const { fail, warn, total } = statusCounts(report);
-  const ok = report.isCompliant;
-  const color = ok ? 'text-pass border-pass' : 'text-fail border-fail';
+  const { color, title } = VERDICT[report.verdict];
   return (
     <div>
       <div className={`stamp-box ${color}`} data-testid="stamp">
         <div className={`stamp-inner ${color}`}>
           <div className="text-[21px] font-bold uppercase leading-tight tracking-[0.04em]">
-            {ok ? 'MEVZUATA UYGUN' : 'AYKIRILIK TESPİT EDİLDİ'}
+            {title}
           </div>
+          {report.verdict === 'incomplete' && (
+            <div className="mt-1.5 text-[11px] font-semibold">Eksik: {report.missingInputs.join(', ')}</div>
+          )}
           <div className="mt-1.5 font-mono text-[10px] tabular-nums tracking-[0.08em]">
             FAIL {fail} · UYARI {warn} · KONTROL {total}
           </div>

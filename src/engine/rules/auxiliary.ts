@@ -22,19 +22,23 @@ export interface ParkingResult {
 
 export interface ShelterResult {
   required: boolean;
-  basis: 'residential_units' | 'non_residential_emsal';
+  basis: 'residential_units' | 'non_residential_emsal' | 'mixed' | 'tourism_beds';
   unitCount: number;
   emsalM2: number;
   threshold: number;
   persons: number;
   requiredAreaM2: number;
   providedAreaM2: number;
-  status: 'pass' | 'fail';
+  status: 'pass' | 'warning' | 'fail';
+  /** Uygulanan muafiyet koşullarının okunur özeti. */
+  reason: string;
 }
 
 export interface AuxiliaryResult {
   parking: ParkingResult;
   shelter: ShelterResult;
+  /** Konaklama bölümü var ama yatak sayısı girilmemiş. */
+  bedCountMissing: boolean;
   audit: AuditStep[];
 }
 
@@ -139,39 +143,92 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
   ];
 
   // --- Sığınak ---
-  const allResidential = program.units.every((u) => usageOf(u) === 'konut');
-  const unitCount = program.units.length;
-  const basis: ShelterResult['basis'] = allResidential ? 'residential_units' : 'non_residential_emsal';
-  const threshold = allResidential
-    ? ov.shelterResidentialUnitThreshold
+  // Otoparktan farklı: tanımsız bölüm kullanımı imar kullanımından turizm/sanayi de olabilir.
+  const zoneKind = zoning.usage === 'ticaret_konut' ? 'konut' : zoning.usage;
+  const kinds = program.units.map((u) => u.usage ?? zoneKind);
+  const total = kinds.length;
+  const konutCount = kinds.filter((k) => k === 'konut').length;
+  const tourismCount = kinds.filter((k) => k === 'turizm').length;
+  const hasResidential = total === 0 || konutCount > 0;
+  const hasTourism = tourismCount > 0;
+  const allTourism = total > 0 && tourismCount === total;
+  const allResidential = konutCount === total;
+  const allIndustrial = total > 0 && kinds.every((k) => k === 'sanayi');
+  const bedCountMissing = hasTourism && program.bedCount === undefined;
+  const beds = hasTourism ? program.bedCount : undefined;
+  const emsalThreshold = allIndustrial
+    ? ov.shelterIndustrialEmsalThresholdM2
     : ov.shelterNonResidentialEmsalThresholdM2;
-  const required = allResidential
-    ? unitCount >= ov.shelterResidentialUnitThreshold - D.comparisonEpsilon
-    : emsal >= ov.shelterNonResidentialEmsalThresholdM2 - D.comparisonEpsilon;
-  let persons = 0;
+
+  const reasons: string[] = [];
+  let knownRequired = false;
+  if (hasResidential) {
+    const over = konutCount >= ov.shelterResidentialUnitThreshold - D.comparisonEpsilon;
+    knownRequired ||= over;
+    reasons.push(`konut bağımsız bölüm sayısı ${konutCount} ${over ? '≥' : '<'} ${ov.shelterResidentialUnitThreshold}`);
+  }
+  if (hasTourism) {
+    if (beds === undefined) reasons.push('yatak sayısı girilmedi');
+    else {
+      const over = beds > ov.shelterBedThreshold + D.comparisonEpsilon;
+      knownRequired ||= over;
+      reasons.push(`yatak sayısı ${beds} ${over ? '>' : '≤'} ${ov.shelterBedThreshold}`);
+    }
+  }
+  if (!allResidential && !allTourism) {
+    const over = emsal >= emsalThreshold - D.comparisonEpsilon;
+    knownRequired ||= over;
+    reasons.push(`emsale konu alan ${trNum(emsal)} ${over ? '≥' : '<'} ${emsalThreshold}`);
+  }
+  const reason = reasons.join('; ');
+  // Yatak sayısı yoksa muafiyet kanıtlanamaz.
+  const required = knownRequired || bedCountMissing;
+
+  const basis: ShelterResult['basis'] = allResidential
+    ? 'residential_units'
+    : allTourism
+      ? 'tourism_beds'
+      : hasResidential || hasTourism
+        ? 'mixed'
+        : 'non_residential_emsal';
+  const threshold =
+    basis === 'residential_units'
+      ? ov.shelterResidentialUnitThreshold
+      : basis === 'tourism_beds'
+        ? ov.shelterBedThreshold
+        : emsalThreshold;
+  const unitCount = basis === 'mixed' ? konutCount : total;
+
+  let persons = beds === undefined ? 0 : ceilEps(beds * ov.shelterPersonsPerBed);
   let nonResGross = 0;
-  for (const u of program.units) {
-    if (usageOf(u) === 'konut') {
+  program.units.forEach((u, i) => {
+    if (kinds[i] === 'konut') {
       persons +=
         u.roomCount === 1
           ? ov.shelterPersons1Room
           : u.roomCount === 2
             ? ov.shelterPersons2Room
             : ov.shelterPersonsDefault;
-    } else {
+    } else if (kinds[i] !== 'turizm') {
       nonResGross += u.grossEmsalAreaM2;
     }
-  }
+  });
   if (nonResGross > 0 && ov.shelterCommercialM2PerPerson > 0) {
     persons += ceilEps(nonResGross / ov.shelterCommercialM2PerPerson);
   }
   const shelterReqArea = required ? Math.max(persons * ov.shelterM2PerPerson, ov.shelterMinAreaM2) : 0;
   const shelterProvided = program.nonPoolExemptAreasM2.civilDefenseShelterM2;
   const shelterShort = required && shelterProvided < shelterReqArea - D.comparisonEpsilon;
+  // Yatak eksikken yalnız başka bir koşul zorunlu kılıyorsa yetersizlik kesindir.
+  const shelterStatus: ShelterResult['status'] =
+    shelterShort && knownRequired ? 'fail' : bedCountMissing ? 'warning' : 'pass';
   const reqOverridden =
+    differs(ov.shelterIndustrialEmsalThresholdM2, D.shelterIndustrialEmsalThresholdM2) ||
+    differs(ov.shelterBedThreshold, D.shelterBedThreshold) ||
     differs(ov.shelterResidentialUnitThreshold, D.shelterResidentialUnitThreshold) ||
     differs(ov.shelterNonResidentialEmsalThresholdM2, D.shelterNonResidentialEmsalThresholdM2);
   const shelterAreaOverridden =
+    differs(ov.shelterPersonsPerBed, D.shelterPersonsPerBed) ||
     differs(ov.shelterPersons1Room, D.shelterPersons1Room) ||
     differs(ov.shelterPersons2Room, D.shelterPersons2Room) ||
     differs(ov.shelterPersonsDefault, D.shelterPersonsDefault) ||
@@ -179,18 +236,22 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
     differs(ov.shelterM2PerPerson, D.shelterM2PerPerson) ||
     differs(ov.shelterMinAreaM2, D.shelterMinAreaM2);
 
-  const reqFormula = allResidential
-    ? `konut bağımsız bölüm sayısı ${unitCount} ${required ? '≥' : '<'} ${ov.shelterResidentialUnitThreshold}`
-    : `emsale konu alan ${trNum(emsal)} ${required ? '≥' : '<'} ${ov.shelterNonResidentialEmsalThresholdM2}`;
+  const bedNote = 'yatak sayısı girilmeli';
   audit.push(
     {
       ruleId: 'shelter.requirement',
       clause: 'Sığınak Yön. m.7',
-      description: required ? 'Sığınak yapılması zorunlu' : 'Sığınak yapılması zorunlu değil (muaf)',
-      formula: reqFormula,
+      description: bedCountMissing
+        ? `Muafiyet kanıtlanamadı, sığınak zorunlu sayıldı: ${bedNote}`
+        : !required
+          ? 'Sığınak yapılması zorunlu değil (muaf)'
+          : allIndustrial
+            ? 'Sığınak yapılması zorunlu; üretim bölümleri için il idare kurulu kararı ve vardiya personel sayısı esas alınır, teyit edin'
+            : 'Sığınak yapılması zorunlu',
+      formula: reason,
       result: required ? 'ZORUNLU' : 'MUAF',
       unit: 'adet',
-      status: 'pass',
+      status: bedCountMissing ? 'warning' : 'pass',
       overrideApplied: reqOverridden,
     },
     {
@@ -198,15 +259,17 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
       clause: 'Sığınak Yön. m.8',
       description: !required
         ? 'Sığınak muaf, alan koşulu aranmaz'
-        : shelterShort
-          ? `Sığınak net alanı yetersiz: ${trNum(shelterReqArea - shelterProvided)} m² eksik`
-          : 'Sığınak net alanı yeterli',
+        : (shelterShort
+            ? `Sığınak net alanı yetersiz: ${trNum(shelterReqArea - shelterProvided)} m² eksik`
+            : bedCountMissing
+              ? 'Sığınak net alanı doğrulanamadı'
+              : 'Sığınak net alanı yeterli') + (bedCountMissing ? `; ${bedNote}` : ''),
       formula: required
         ? `max(${persons} × ${ov.shelterM2PerPerson}, ${ov.shelterMinAreaM2}) = ${trNum(shelterReqArea)}; sağlanan = ${trNum(shelterProvided)}`
         : 'muaf: gerekli alan = 0',
       result: round2(shelterReqArea),
       unit: 'm2',
-      status: shelterShort ? 'fail' : 'pass',
+      status: shelterStatus,
       overrideApplied: shelterAreaOverridden,
     },
   );
@@ -228,8 +291,10 @@ export function computeAuxiliary(input: AuxiliaryInput): AuxiliaryResult {
       persons,
       requiredAreaM2: shelterReqArea,
       providedAreaM2: shelterProvided,
-      status: shelterShort ? 'fail' : 'pass',
+      status: shelterStatus,
+      reason,
     },
+    bedCountMissing,
     audit,
   };
 }

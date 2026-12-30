@@ -82,7 +82,7 @@ describe('evaluateCompliance - zorunlu senaryolar', () => {
     const r = evaluateCompliance({
       parcel: rectParcel({ w: 20, d: 25, roles: ['front_road', 'front_road', 'rear_neighbor', 'side_neighbor'] }),
       zoning: zoningOf({ taks: 0.5, kaks: 1.5, maxFloors: 4 }),
-      program: programOf({ plannedFloors: 3, plannedFootprintM2: 200 }),
+      program: programOf({ plannedFloors: 3, plannedFootprintM2: 200, units: [{ unitId: 'U1', floorNumber: 1, netAreaM2: 80, grossEmsalAreaM2: 100 }] }),
     });
     expect(r.edgeSetbacksM.map((e) => e.setbackM)).toEqual([5, 5, 3, 3]);
     expect(r.buildableEnvelopeAreaM2).toBe(204);
@@ -220,7 +220,7 @@ describe('evaluateCompliance - zorunlu senaryolar', () => {
         roles: ['front_road', 'adjacent_wall', 'rear_neighbor', 'adjacent_wall'],
       }),
       zoning: zoningOf({ buildingOrder: 'bitisik', taks: 0.6, kaks: 2.0, maxFloors: 4 }),
-      program: programOf({ plannedFloors: 4, plannedFootprintM2: 250 }),
+      program: programOf({ plannedFloors: 4, plannedFootprintM2: 250, units: [{ unitId: 'U1', floorNumber: 1, netAreaM2: 80, grossEmsalAreaM2: 100 }] }),
     });
     expect(r.edgeSetbacksM.map((e) => e.setbackM)).toEqual([5, 0, 3, 0]);
     const xs = r.buildableEnvelopePolygon.map((p) => p[0]);

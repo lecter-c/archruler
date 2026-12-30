@@ -34,6 +34,12 @@ const ROLE_LABEL = {
   adjacent_wall: 'BİT',
 } as const;
 
+const STATUS_TEXT = {
+  compliant: 'MEVZUATA UYGUN',
+  violation: 'AYKIRILIK TESPİT EDİLDİ',
+  incomplete: 'EKSİK VERİ - SONUÇ VERİLEMEZ',
+} as const;
+
 /** ASCII dışı karakterleri AutoCAD `\U+XXXX` kaçışına çevirir. */
 export function encodeDxfText(s: string): string {
   let out = '';
@@ -285,12 +291,14 @@ export function exportDxf(input: DxfExportInput): string {
     `Zarf: ${f2(report.buildableEnvelopeAreaM2)} m² (${parts.length} parça)`,
     `Otopark: ${report.parking.requiredCars} araç / ${f2(report.parking.requiredAreaM2)} m² (sağlanan ${f2(report.parking.providedAreaM2)} m²)`,
     `Sığınak: ${
-      sh.required
+      report.missingInputs.includes('Yatak sayısı')
+        ? 'yatak sayısı girilmeli'
+        : sh.required
         ? `${sh.persons} kişi, gerekli ${f2(sh.requiredAreaM2)} m², sağlanan ${f2(sh.providedAreaM2)} m²`
         : 'muaf'
     }`,
     'Ölçek: 1 birim = 1 m',
-    `Durum: ${report.isCompliant ? 'MEVZUATA UYGUN' : 'AYKIRILIK TESPİT EDİLDİ'}`,
+    `Durum: ${STATUS_TEXT[report.verdict]}`,
   ];
   const titleX = width + TITLE_GAP_M;
   titleLines.forEach((line, i) => {

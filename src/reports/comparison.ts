@@ -48,6 +48,9 @@ const m2 = (key: string, label: string, direction: Def['direction'], get: Def['g
 });
 const txt = (key: string, label: string, get: Def['get']): Def => ({ key, label, unit: 'text', direction: 'neutral', get });
 
+const STATUS_TEXT = { compliant: 'UYGUN', violation: 'AYKIRI', incomplete: 'EKSİK VERİ' } as const;
+const STATUS_TONE = { compliant: 'better', violation: 'worse', incomplete: 'none' } as const;
+
 const DEFS: Def[] = [
   txt('order', 'Nizam', (_r, i) => ORDER[i.zoning.buildingOrder] ?? i.zoning.buildingOrder),
   txt('floors', 'Kat', (_r, i) => String(i.program.plannedFloors)),
@@ -68,7 +71,7 @@ const DEFS: Def[] = [
   { key: 'parkingCars', label: 'Zorunlu otopark araç', unit: 'adet', direction: 'lower-better', suffix: ' araç', get: (r) => r.parking.requiredCars },
   m2('parkingArea', 'Zorunlu otopark alan', 'lower-better', (r) => r.parking.requiredAreaM2),
   m2('shelter', 'Zorunlu sığınak', 'lower-better', (r) => r.shelter.requiredAreaM2),
-  txt('status', 'Genel durum', (r) => (r.isCompliant ? 'UYGUN' : 'AYKIRI')),
+  txt('status', 'Genel durum', (r) => STATUS_TEXT[r.verdict]),
 ];
 
 const EMPTY: ComparisonCell = { value: null, text: '—', diff: null, diffText: '', tone: 'none' };
@@ -110,7 +113,7 @@ export function buildComparison(entries: ComparisonEntry[], baseId: string): Com
       if (!res.report) return EMPTY;
       const value = d.get(res.report, res.input);
       if (d.key === 'status') {
-        return { value, text: String(value), diff: null, diffText: '', tone: res.report.isCompliant ? 'better' : 'worse' };
+        return { value, text: String(value), diff: null, diffText: '', tone: STATUS_TONE[res.report.verdict] };
       }
       if (typeof value === 'string') return { value, text: value, diff: null, diffText: '', tone: 'none' };
       const text = numText(value, d);

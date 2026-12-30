@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ParcelSchema, type ParcelInput } from '../schemas/parcel';
-import { ZoningRulesSchema, type ZoningRulesInput } from '../schemas/zoning';
+import { ParcelSchema, type Parcel, type ParcelInput } from '../schemas/parcel';
+import { ZoningRulesSchema, type ZoningRules, type ZoningRulesInput } from '../schemas/zoning';
 import type { AuditStep } from '../schemas/report';
 import { PAIY_DEFAULTS as D } from './paiy-defaults';
 import { round2 } from './round';
@@ -14,13 +14,35 @@ export interface TaksKaksInput {
 
 export interface TaksKaksResult {
   netAreaM2: number;
-  maxTaksAreaM2: number | null;
+  maxTaksAreaM2: number;
   effectiveMaxFootprintM2: number;
   maxEmsalAreaM2: number;
   audit: AuditStep[];
 }
 
 const NonNeg = z.number().min(0);
+
+const SETBACK_KEY = { front_road: 'front', side_neighbor: 'side', rear_neighbor: 'rear' } as const;
+
+/** Planda TAKS yoksa uygulanacak oran ve gerekçesi (PAİY m.5/6). */
+function unspecifiedTaks(parcel: Parcel, zoning: ZoningRules): { ratio: number; why: string; overridden: boolean } {
+  const ov = zoning.overrides;
+  const setbacksGiven = parcel.edges.every(
+    (e) =>
+      e.role === 'adjacent_wall' ||
+      e.customSetbackM !== undefined ||
+      zoning.specifiedSetbacksM[SETBACK_KEY[e.role]] !== null,
+  );
+  const detached = zoning.buildingOrder === 'ayrik' || zoning.buildingOrder === 'blok';
+  const high = setbacksGiven || !detached;
+  const ratio = high ? ov.maxTaksUnspecifiedWithSetbacks : ov.maxTaksUnspecified;
+  return {
+    ratio,
+    why: setbacksGiven ? 'çekme mesafeleri ve KAKS verilmiş' : detached ? 'ayrık/blok nizam' : 'bitişik/ikiz nizam',
+    overridden:
+      Math.abs(ratio - (high ? D.maxTaksUnspecifiedWithSetbacks : D.maxTaksUnspecified)) > D.comparisonEpsilon,
+  };
+}
 
 export function computeTaksKaks(input: TaksKaksInput): TaksKaksResult {
   const parcel = ParcelSchema.parse(input.parcel);
@@ -35,8 +57,10 @@ export function computeTaksKaks(input: TaksKaksInput): TaksKaksResult {
     );
   }
 
-  const maxTaks = zoning.taks !== null ? net * zoning.taks : null;
-  const effective = maxTaks !== null ? Math.min(maxTaks, envelope) : envelope;
+  const fallback = zoning.taks === null ? unspecifiedTaks(parcel, zoning) : null;
+  const ratio = zoning.taks ?? fallback!.ratio;
+  const maxTaks = net * ratio;
+  const effective = Math.min(maxTaks, envelope);
   const maxEmsal = net * zoning.kaks;
   const audit: AuditStep[] = [];
 
@@ -53,28 +77,26 @@ export function computeTaksKaks(input: TaksKaksInput): TaksKaksResult {
 
   audit.push({
     ruleId: 'taks.ratio',
-    clause: 'PAİY Md. 4',
-    description:
-      maxTaks !== null ? 'TAKS ile izin verilen azami taban alanı' : 'TAKS tanımsız, zarf belirleyici',
-    formula: maxTaks !== null && zoning.taks !== null ? `${round2(net)} × ${zoning.taks} = ${round2(maxTaks)}` : 'TAKS = tanımsız',
-    result: maxTaks !== null ? round2(maxTaks) : 'TAKS tanımsız, zarf belirleyici',
+    clause: 'PAİY Md. 5/6',
+    description: fallback
+      ? `TAKS planda tanımsız: ${fallback.why}, en çok ${ratio} uygulandı`
+      : 'TAKS ile izin verilen azami taban alanı',
+    formula: `${round2(net)} × ${ratio} = ${round2(maxTaks)}`,
+    result: round2(maxTaks),
     unit: 'm2',
     status: 'pass',
-    overrideApplied: false,
+    overrideApplied: fallback?.overridden ?? false,
   });
 
-  const taksBinds = maxTaks !== null && maxTaks <= envelope;
+  const taksBinds = maxTaks <= envelope;
   const overLimit = planned > effective + D.comparisonEpsilon;
   audit.push({
     ruleId: 'taks.footprint',
     clause: 'PAİY Md. 4',
     description: `Azami taban alanı: ${
-      maxTaks === null ? 'TAKS tanımsız, yapılaşma zarfı belirleyici' : taksBinds ? 'TAKS sınırı belirleyici' : 'yapılaşma zarfı belirleyici'
+      taksBinds ? 'TAKS sınırı belirleyici' : 'yapılaşma zarfı belirleyici'
     }; planlanan ${round2(planned)} m²${overLimit ? ' sınırı aşıyor' : ' sınır içinde'}`,
-    formula:
-      maxTaks !== null
-        ? `min(${round2(maxTaks)}, ${round2(envelope)}) = ${round2(effective)}`
-        : `zarf = ${round2(envelope)}`,
+    formula: `min(${round2(maxTaks)}, ${round2(envelope)}) = ${round2(effective)}`,
     result: round2(effective),
     unit: 'm2',
     status: overLimit ? 'fail' : 'pass',

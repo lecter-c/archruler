@@ -16,6 +16,7 @@ const FIELD_LABELS: Record<string, string> = {
   plannedFloors: 'Kat sayısı',
   plannedFootprintM2: 'Planlanan taban alanı',
   plannedHeightM: 'Planlanan yükseklik',
+  bedCount: 'Yatak sayısı',
   maxExemptionRatio: '%30 Emsal Harici Oranı',
   balconyNetExemptionRatio: 'Açık Balkon Oranı',
   extraSetbackPerFloorAbove4M: '4 Kat Üstü Artış',

@@ -29,16 +29,16 @@ describe('computeTaksKaks', () => {
     expect(r.audit.find((a) => a.ruleId === 'taks.footprint')?.description).toContain('yapılaşma zarfı belirleyici');
   });
 
-  it('taks null ise etkin sınır zarf', () => {
+  it('taks null ise ayrık nizam yasal üst sınır 0.4', () => {
     const r = computeTaksKaks({
       parcel: rectParcel({ w: 20, d: 25 }),
       zoning: zoningOf({ taks: null }),
       buildableEnvelopeAreaM2: 300,
       plannedFootprintM2: 100,
     });
-    expect(r.maxTaksAreaM2).toBeNull();
-    expect(r.effectiveMaxFootprintM2).toBe(300);
-    expect(r.audit.find((a) => a.ruleId === 'taks.ratio')?.result).toBe('TAKS tanımsız, zarf belirleyici');
+    expect(r.maxTaksAreaM2).toBeCloseTo(200, 9);
+    expect(r.effectiveMaxFootprintM2).toBeCloseTo(200, 9);
+    expect(r.audit.find((a) => a.ruleId === 'taks.ratio')?.result).toBe(200);
   });
 
   it('planlanan taban alanı sınırı aşarsa fail', () => {

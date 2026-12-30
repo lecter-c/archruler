@@ -19,6 +19,8 @@ export const BuildingProgramSchema = z.object({
   plannedFootprintM2: z.number().min(0),
   plannedHeightM: z.number().positive().optional(),
   units: z.array(UnitProgramSchema),
+  /** Konaklama toplam yatak sayısı (sığınak). */
+  bedCount: z.number().int().min(1).optional(),
   poolExemptAreasM2: z
     .object({
       commonStairsAndElevatorsM2: Area,

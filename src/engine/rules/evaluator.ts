@@ -55,7 +55,28 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
           },
         ];
 
+  const missingInputs: string[] = [];
+  const inputAudit: AuditStep[] = [];
+  const missing = (ruleId: string, label: string, unit: AuditStep['unit']) => {
+    missingInputs.push(label);
+    inputAudit.push({
+      ruleId,
+      clause: 'Girdi eksiksizliği',
+      description: `${label} girilmedi; uygunluk sonucu verilemez`,
+      formula: `${label} = 0`,
+      result: 0,
+      unit,
+      status: 'warning',
+      overrideApplied: false,
+    });
+  };
+  if (program.units.length === 0) missing('program.units', 'Bağımsız bölümler', 'adet');
+  if (program.plannedFootprintM2 === 0) missing('program.footprint', 'Planlanan taban alanı', 'm2');
+  if (zoning.yencokM !== null && program.plannedHeightM === undefined) missingInputs.push('Planlanan yükseklik');
+  if (aux.bedCountMissing) missingInputs.push('Yatak sayısı');
+
   const auditTrail: AuditStep[] = [
+    ...inputAudit,
     ...setbacks.audit,
     ...height.audit,
     ...convexityAudit,
@@ -65,6 +86,12 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     ...aux.audit,
     ...computePlanNotes({ zoning, program }),
   ];
+
+  const verdict: ComplianceReport['verdict'] = auditTrail.some((s) => s.status === 'fail')
+    ? 'violation'
+    : missingInputs.length > 0
+      ? 'incomplete'
+      : 'compliant';
 
   return ComplianceReportSchema.parse({
     netParcelAreaM2: round2(taks.netAreaM2),
@@ -78,7 +105,7 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
     envelopeMethod: envelope.method,
     buildableEnvelopeParts: envelope.parts.map((part) => part.map((p) => [round2(p[0]), round2(p[1])])),
     buildableEnvelopeAreaM2: round2(envelope.areaM2),
-    maxTaksAreaM2: taks.maxTaksAreaM2 === null ? null : round2(taks.maxTaksAreaM2),
+    maxTaksAreaM2: round2(taks.maxTaksAreaM2),
     plannedFootprintM2: round2(program.plannedFootprintM2),
     effectiveMaxFootprintM2: round2(taks.effectiveMaxFootprintM2),
     maxEmsalAreaM2: round2(taks.maxEmsalAreaM2),
@@ -108,9 +135,12 @@ export function evaluateCompliance(input: EvaluateInput): ComplianceReport {
       requiredAreaM2: round2(aux.shelter.requiredAreaM2),
       providedAreaM2: round2(aux.shelter.providedAreaM2),
       status: aux.shelter.status,
+      reason: aux.shelter.reason,
     },
     parcelIsConvex: concaveCount === 0,
-    isCompliant: !auditTrail.some((s) => s.status === 'fail'),
+    verdict,
+    missingInputs,
+    isCompliant: verdict === 'compliant',
     paiyVersion: `${PAIY_VERSION.abbreviation} ${PAIY_VERSION.engineRuleSetVersion}`,
     auditTrail,
   });
